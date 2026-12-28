@@ -1,9 +1,11 @@
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
+import { Flat } from '../room/Flat';
 import { ASPECT } from '../room/frame';
+import { loadStage } from '../room/load';
 import { PAINTS } from '../room/paints';
 import type { Look, Stage } from '../room/stage';
 
-/** 会动的那间房：答一题，添一样东西。3D 部分用到了才下载 */
+/** 会动的那间房：答一题，添一样东西。3D 没来之前、来不了的时候，是平面的那张 */
 export function LiveRoom({ look, children }: { look: Look; children?: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
@@ -30,7 +32,7 @@ export function LiveRoom({ look, children }: { look: Look; children?: ReactNode 
     };
     el?.addEventListener('webglcontextlost', lost);
     (async () => {
-      const { Stage, fontReady } = await import('../room/stage');
+      const { Stage, fontReady } = await loadStage();
       await fontReady();
       if (gone || !el) return;
       const s = (stage.current = new Stage(el));
@@ -45,7 +47,7 @@ export function LiveRoom({ look, children }: { look: Look; children?: ReactNode 
       s.start();
       setReady(true);
     })().catch(() => {
-      // 没有 WebGL：留着墙漆色的底，题照样能答
+      // 画不了 3D：留着平面的那张，答一题也添一样东西
     });
     return () => {
       gone = true;
@@ -63,6 +65,7 @@ export function LiveRoom({ look, children }: { look: Look; children?: ReactNode 
 
   return (
     <div className="room live" data-ready={ready} style={{ '--wall': PAINTS[look.paint].wall } as CSSProperties}>
+      <Flat look={look} />
       <canvas key={round} ref={canvas} />
       {children}
     </div>

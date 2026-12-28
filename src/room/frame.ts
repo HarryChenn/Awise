@@ -16,6 +16,23 @@ export const BED = -1.6;
 export const MID = 0.12;
 export const DOORWAY = 1.4;
 
+/** 门洞、窗洞在后墙上的位置：[左, 右, 下, 上]，上面都是半圆 */
+export const DOOR = [DOORWAY - 0.43, DOORWAY + 0.43, 0, 2.16] as const;
+export const WINDOW = [BED - 0.56, BED + 0.56, 1.34, 2.86] as const;
+export const LAMP: [number, number, number] = [MID, 2.86, 0.1];
+/** 灶台面、上下两层架子有多高 */
+export const COUNTER = 0.861;
+export const LOW = 1.5;
+export const HIGH = 2.08;
+/** 圆墩子，来一个人添一个：离吊灯那条线多远，多靠前 */
+export const SEATS: [number, number][] = [[-0.62, 0.8], [0.6, 0.86], [0.68, 0.06], [-0.66, 0.02]];
+
+/** 同一个答案，3D 的和平面的房间要摆得一样：钟指几点、闹钟写几点、帘子收起几成、门开多大 */
+export const HOURS = [10, 11, 0, 1, 2.5];
+export const ALARMS = ['6:30', '8:00', '9:00', '10:00', '11:30'];
+export const BLINDS = [1, 0.86, 0.68, 0.42, 0.12];
+export const AJAR = [1.35, 0.92, 0.56, 0];
+
 /** 每件事摆在哪：热点、连线都用它。z 从房间正中算起 */
 export const PLACE: Record<Habit, [number, number, number]> = {
   sleep: [DOORWAY, 2.74, -1.55],

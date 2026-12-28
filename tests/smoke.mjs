@@ -19,13 +19,14 @@ const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swif
 const browsers = [];
 const errors = [];
 
-async function open(size, locale = 'zh-CN') {
-  const browser = await chromium.launch({ args });
+/** flags 换一套浏览器参数；known 是这条线自己弄出来的报错，不算 */
+async function open(size, locale = 'zh-CN', { flags = args, known = /^$/, ...more } = {}) {
+  const browser = await chromium.launch({ args: flags });
   browsers.push(browser);
-  const ctx = await browser.newContext({ viewport: size, locale, permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce' });
+  const ctx = await browser.newContext({ viewport: size, locale, permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce', ...more });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !known.test(m.text()) && errors.push(m.text()));
   return page;
 }
 
@@ -218,11 +219,57 @@ const offline = async () => {
   await page.close();
 };
 
+/** 已经布置好的一间房，直接放进本机存的东西里 */
+const settled = (page) =>
+  page.addInitScript(() => {
+    localStorage.setItem('awise-me', localStorage.getItem('awise-me') ?? JSON.stringify({ id: 'aaaab', name: '阿平', paint: 5, answers: [3, 1, 2, 2, 1, 3, 0, 1, 1, 0, 1, 0], weights: Array(12).fill(1) }));
+  });
+
+/** 浏览器画不了 3D：房间是平面的，答一题照样变；3D 那份文件不白下 */
+const flat = async () => {
+  const page = await open({ width: 390, height: 844 }, 'zh-CN', { flags: ['--disable-3d-apis', '--disable-gpu'] });
+  await settled(page);
+  let asked = 0;
+  page.on('request', (r) => /\/stage-.*\.js/.test(r.url()) && asked++);
+  await page.goto(`${base}#/edit/1`);
+  assert.equal(await page.evaluate(() => document.createElement('canvas').getContext('webgl2')), null, '这个浏览器还画得了 3D，白测了');
+  const room = page.locator('.live .flat');
+  const before = await room.innerHTML();
+  await page.locator('.choices label').nth(0).click();
+  assert.notEqual(await room.innerHTML(), before, '换了答案，平面的房间没跟着变');
+  await page.screenshot({ path: `${OUT}/flat-edit.png` });
+  await page.goto(`${base}#/with/smp02`);
+  await page.locator('.floor .flat').waitFor();
+  await page.locator('.floor img').waitFor();
+  assert.ok((await page.locator('.peek .flat').count()) > 0, '放大图是空的');
+  await page.waitForTimeout(2500); // 预存文件是打开两秒以后的事
+  await page.screenshot({ path: `${OUT}/flat-with.png`, fullPage: true });
+  assert.equal(asked, 0);
+  await page.close();
+};
+
+/** 3D 那份文件头两次没下下来：先看平面的，自己会再试 */
+const again = async () => {
+  const page = await open({ width: 390, height: 844 }, 'zh-CN', { known: /Failed to load resource/, serviceWorkers: 'block' });
+  await settled(page);
+  let asked = 0;
+  await page.route(/\/stage-.*\.js/, (r) => (++asked <= 2 ? r.abort() : r.continue()));
+  await page.goto(`${base}#/room`);
+  await page.locator('.live[data-ready=false] .flat').waitFor();
+  await page.waitForSelector('.live[data-ready=true]');
+  assert.ok(asked > 2);
+  await page.goto(`${base}#/with/smp02`);
+  await page.waitForFunction(() => document.querySelectorAll('.floor img').length === 2);
+  await page.close();
+};
+
 try {
   const lines = {
     流程: flow,
     断网: offline,
     来回: back,
+    平面: flat,
+    重下: again,
     电脑: () => look({ width: 1280, height: 800 }, 'desk', 'en-US'),
     手机: () => look({ width: 360, height: 640 }, 'phone', 'en-US'),
   };

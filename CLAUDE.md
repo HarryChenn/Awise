@@ -2,7 +2,7 @@
 - 进度与规划：`docs/ROADMAP.md`（先读它，做完一项就更新）。
 - 用户 2026-12-28 要求：照 PlaVin 的做法，每 5 小时自己找错、接着优化。由“Awise：每 5 小时接着优化”这个定时任务叫醒。待办在 `docs/ROADMAP.md` 的“正在做”，做完就自己截图挑毛病、补新的。
 - 分支：`main` 就是线上的版本，合并进去就自动发布。改动都在功能分支上做（`feat/…`、`fix/…`，从最新的 `origin/main` 开出来），本机单测、构建、冒烟都过、推上去 Actions 也绿了，再 `git merge --no-ff` 到 `main` 推送，然后删掉自己开的功能分支。不直接在 `main` 上改，不强推，不改写已经推上去的历史。`patch-1` 到 `patch-12` 是用户 2022 年的旧分支，别动。
-- `npm run dev` 开发；`npm test` 单元和界面测试；`npm run build` 类型检查加构建；`npm run smoke` 浏览器冒烟（先 build，截图写到 `$SMOKE_OUT`）。冒烟有五条，分两个进程同时跑一分半左右：`npm run smoke -- 流程` 和 `npm run smoke -- 断网 来回 电脑 手机`。
+- `npm run dev` 开发；`npm test` 单元和界面测试；`npm run build` 类型检查加构建；`npm run smoke` 浏览器冒烟（先 build，截图写到 `$SMOKE_OUT`）。冒烟有七条，分两个进程同时跑一分半左右：`npm run smoke -- 流程` 和 `npm run smoke -- 断网 来回 电脑 手机 平面 重下`。
 - 不许为了过测试去删、跳过或放宽测试。
 - 与用户用中文沟通。界面中英双语，文案在 `src/i18n/dict.ts`，以英文那份为准，两边的键和占位符要一致；写得直白，不说空话。代码注释用中文。README 以英文为主，`README.zh-CN.md` 跟着改。
 - 纯前端，没有服务器：房间编码在链接的 `#r=` 里（`src/engine/link.ts`），别的都存在本机。发出去的旧链接必须一直能打开，改格式就升版本号，旧版照样认。
@@ -14,6 +14,7 @@
   - 一间房一个颜色刷到底，墙、地、大件家具只分深浅；只有答案用撞色 `pop`、`pop2` 和白 `pale`。配色都在 `src/room/paints.ts`，不在别处写死颜色；红纸条和禁止牌是例外，一律用同一个红。
   - 造型只用拱、圆柱、圆棱、厚板、球，边都倒圆。不加木纹、布纹、噪点这类贴图。
   - 东西对着三条竖线摆（`frame.ts` 的 `BED`、`MID`、`DOORWAY`）。宁可少而大，不要小而碎。
+- 房间有两份画法：3D 的 `src/room/furnish.ts`，平面的 `src/room/Flat.tsx`（3D 没下完、下不来、浏览器画不了时用）。改了哪个答案的摆设，两份都改；位置、钟点、门开多大这些共用的数写在 `frame.ts`、`paints.ts`。
 - 这些是脚本生成的，不手改：
   - `public/covers/*.webp`：`npm run covers`。改了 `src/room` 或 `src/engine/samples.ts` 要重跑，约两分钟。
   - `public/share.jpg`：`npm run share`；标志和图标：`npm run logo`。

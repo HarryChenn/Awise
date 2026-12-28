@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { isSample } from '../engine/samples';
 import { lineCount } from '../engine/habits';
+import { loadStage } from './load';
 import type { Look, Stage } from './stage';
 
 /**
@@ -27,7 +28,7 @@ async function shoot(look: Look, shot: Shot) {
     if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
   };
   try {
-    const { Stage, fontReady } = await import('./stage');
+    const { Stage, fontReady } = await loadStage();
     await fontReady();
     clearTimeout(idle);
     const canvas = document.createElement('canvas');
@@ -37,7 +38,8 @@ async function shoot(look: Look, shot: Shot) {
     const blob = await stage.still(look, 4, put);
     if (blob) put(blob);
   } catch {
-    // 没有 WebGL：留着墙漆色的底
+    // 画不了：平面版顶着。别记成画过了，下回还能再试
+    shots.delete(keyOf(look));
   } finally {
     clearTimeout(idle);
     idle = window.setTimeout(() => {

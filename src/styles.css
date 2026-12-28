@@ -466,6 +466,23 @@ strong, b {
   animation: fade 0.35s ease-out;
 }
 
+/* 平面版的房间。颜色提一点，跟打了光的 3D 接得上 */
+.flat {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: saturate(1.35);
+}
+
+.room > .flat {
+  position: absolute;
+  inset: 0;
+}
+
+.room > .flat ~ img, .room > .flat ~ canvas {
+  position: relative;
+}
+
 .live > canvas {
   opacity: 0;
   animation: none;
@@ -631,10 +648,17 @@ strong, b {
   background: var(--wall);
 }
 
-.peek img {
+.peek img, .peek svg {
   position: absolute;
   max-width: none;
+}
+
+.peek img {
   animation: fade 0.35s ease-out;
+}
+
+.peek .flat {
+  height: auto;
 }
 
 /* ---------- 左边一栋楼，右边白纸黑字 ---------- */
