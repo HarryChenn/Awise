@@ -11,17 +11,17 @@ import { createServer } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
-const { BLUE, BLUE_ON_DARK, INK, MARK, HALF, FLIP, LETTERS, S, STROKE, WORD_W } = await server.ssrLoadModule('/src/ui/logo.ts');
+const { BLUE, BLUE_ON_DARK, INK, MARK, DOOR, ROOM, LETTERS, S, STROKE, WORD_W } = await server.ssrLoadModule('/src/ui/logo.ts');
 await server.close();
 
-const mark = (ink, blue) => `<path fill="${blue}" d="${HALF}"/><path fill="${ink}" d="${HALF}" transform="${FLIP}"/>`;
+const mark = (ink, blue) => `<g fill-rule="evenodd"><path fill="${blue}" d="${DOOR}"/><path fill="${ink}" d="${ROOM}"/></g>`;
 const word = (ink) => `<path fill="${ink}" d="${LETTERS.join('')}"/><path fill="none" stroke="${ink}" stroke-width="${STROKE}" d="${S}"/>`;
 const svg = (box, body, attr = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"${attr}>${body}</svg>`;
 
 // 标签页图标是方的，上下各垫一点
 writeFileSync(
   'public/icon.svg',
-  svg('0 -1.5 38 38', `<style>.b{fill:${BLUE}}.k{fill:${INK}}@media(prefers-color-scheme:dark){.b{fill:${BLUE_ON_DARK}}.k{fill:#fff}}</style><path class="b" d="${HALF}"/><path class="k" d="${HALF}" transform="${FLIP}"/>`) + '\n',
+  svg('0 -2 40 40', `<style>.b{fill:${BLUE}}.k{fill:${INK}}@media(prefers-color-scheme:dark){.b{fill:${BLUE_ON_DARK}}.k{fill:#fff}}</style><g fill-rule="evenodd"><path class="b" d="${DOOR}"/><path class="k" d="${ROOM}"/></g>`) + '\n',
 );
 
 // 字高是标志的六成，上下居中

@@ -10,7 +10,7 @@ import { en, Key, zh } from '../src/i18n/dict';
 import { I18nProvider, translate } from '../src/i18n';
 import { D, H, PLACE, project, W } from '../src/room/frame';
 import { PAINTS } from '../src/room/paints';
-import { HALF, LETTERS } from '../src/ui/logo';
+import { DOOR, LETTERS, ROOM } from '../src/ui/logo';
 import { parseRoute } from '../src/route';
 
 // 纯 node 环境（无 jsdom）：补上组件一渲染就要用的那几样，effect 在 SSR 下不执行
@@ -177,7 +177,7 @@ it('I18nProvider 能包住东西', () => {
 it('图标文件和页面上的标志是同一个；改了图形就重跑 npm run logo', () => {
   for (const file of ['public/icon.svg', 'docs/logo.svg', 'docs/logo-dark.svg']) {
     const svg = readFileSync(file, 'utf8');
-    expect(svg, file).toContain(HALF);
+    for (const d of [DOOR, ROOM]) expect(svg, file).toContain(d);
     if (file.startsWith('docs')) expect(svg, file).toContain(LETTERS.join(''));
   }
 });

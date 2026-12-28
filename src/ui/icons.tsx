@@ -1,11 +1,11 @@
-import { FLIP, HALF, LETTERS, MARK, S, STROKE, WORD_W } from './logo';
+import { DOOR, LETTERS, MARK, ROOM, S, STROKE, WORD_W } from './logo';
 
-/** 标志：两半房子合成一个屋顶，中间是门 */
+/** 标志：一扇门、一间房，共一个屋顶 */
 export function Mark() {
   return (
-    <svg className="mark" viewBox={`0 0 ${MARK.w} ${MARK.h}`} aria-hidden="true">
-      <path className="mark-blue" d={HALF} />
-      <path className="mark-ink" d={HALF} transform={FLIP} />
+    <svg className="mark" viewBox={`0 0 ${MARK.w} ${MARK.h}`} fillRule="evenodd" aria-hidden="true">
+      <path className="mark-door" d={DOOR} />
+      <path className="mark-room" d={ROOM} />
     </svg>
   );
 }

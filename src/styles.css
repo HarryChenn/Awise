@@ -423,17 +423,17 @@ strong, b {
 }
 
 .mark {
-  width: 33px;
+  width: 34px;
   height: 31px;
   /* 垫圆底的时候，别把房子的角也裁圆了 */
   overflow: visible;
 }
 
-.mark-blue {
+.mark-door {
   fill: var(--blue);
 }
 
-.mark-ink {
+.mark-room {
   fill: var(--ink);
 }
 
@@ -675,7 +675,6 @@ strong, b {
 .front .mark {
   width: 44px;
   height: 44px;
-  /* 房子下面重，往上提 1px */
   padding: 10px 10px 12px;
   border-radius: 50%;
   background: #fffdf6;
@@ -1269,7 +1268,7 @@ strong, b {
   }
 
   .front-live .mark {
-    width: 33px;
+    width: 34px;
     height: 31px;
     padding: 0;
     border-radius: 0;
