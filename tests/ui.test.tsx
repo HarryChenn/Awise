@@ -94,6 +94,7 @@ describe('整页渲染', () => {
     it(`首页、布置的十四步、我的房间、别人的房间 ${lang}`, async () => {
       const home = await page(lang, null, [], async () => { const { Home } = await import('../src/ui/Home'); return <Home />; });
       expect(home).toContain('#/set/0');
+      expect(home.match(/mark-door/g), '标志在首页只出现一次').toHaveLength(1);
       clean(home, lang);
       for (let step = 0; step <= 13; step++) {
         const out = await page(lang, ann(), [], async () => { const { Setup } = await import('../src/ui/Setup'); return <Setup step={step} edit={false} />; });

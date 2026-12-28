@@ -11,7 +11,7 @@ await server.listen();
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, locale: 'zh-CN' });
 await page.goto(server.resolvedUrls.local[0]);
-await page.addStyleTag({ content: '.nav, .start, .more { display: none !important } .title { font-size: 5rem !important } .lead { font-size: 1.4rem !important; margin-top: .6rem }' });
+await page.addStyleTag({ content: '.nav, .start, .more { display: none !important } .title { font-size: 4rem !important } .lead { font-size: 1.4rem !important; margin-top: .6rem }' });
 await page.waitForFunction(() => [...document.images].length > 7 && [...document.images].every((i) => i.complete && i.naturalWidth));
 await page.evaluate(() => document.fonts.ready);
 // 图是淡入的，等它们都显出来

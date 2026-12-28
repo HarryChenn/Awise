@@ -14,7 +14,7 @@ export function People() {
   const Samples = people.length ? 'h2' : 'h1';
   return (
     <main className="page">
-      <Nav at="people" name />
+      <Nav at="people" />
       <PasteLink big />
       {people.length > 0 && (
         <section>

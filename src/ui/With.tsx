@@ -24,7 +24,7 @@ export function With({ id }: { id: string }) {
   if (!them)
     return (
       <main className="page">
-        <Nav name />
+        <Nav />
         <p className="lead">{t('people.gone')}</p>
       </main>
     );
@@ -38,7 +38,7 @@ function Visit({ them }: { them: Profile }) {
   const list = facts(me, them);
   return (
     <main className="page">
-      <Nav name />
+      <Nav />
       <div className="visit">
         <div className="floor floor-one">
           <Room look={them} />
@@ -104,7 +104,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
 
   return (
     <main className="page">
-      <Nav name />
+      <Nav />
       <div className="floor">
         <Room look={me}>
           <Pins rows={talk} />

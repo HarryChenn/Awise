@@ -409,6 +409,20 @@ strong, b {
   letter-spacing: 0;
 }
 
+/* 首页的标志连着字标，比例和 docs/logo.svg 一样。中文后面还有「找室友」，要一行放得下 */
+.title:has(.mark) {
+  font-size: clamp(2.4rem, 4.6vw, 3.8rem);
+  white-space: nowrap;
+}
+
+.title .mark {
+  display: inline-block;
+  width: 1.38em;
+  height: 1.24em;
+  margin-right: 0.34em;
+  vertical-align: -0.26em;
+}
+
 /* 字标和旁边的字一样高，脚踩在基线上 */
 .logo {
   display: inline-block;
@@ -425,8 +439,6 @@ strong, b {
 .mark {
   width: 34px;
   height: 31px;
-  /* 垫圆底的时候，别把房子的角也裁圆了 */
-  overflow: visible;
 }
 
 .mark-door {
@@ -611,6 +623,12 @@ strong, b {
   .front-live .tower {
     left: calc(var(--beam) * -1);
   }
+
+  /* 标志不压在楼上：放右边白底，和下面的字左边对齐 */
+  .front .nav {
+    left: 50%;
+    padding-left: max(var(--edge), 25% - 14.5rem);
+  }
 }
 
 @media (min-width: 821px) and (max-aspect-ratio: 1 / 1) {
@@ -639,7 +657,7 @@ strong, b {
 .nav > div {
   display: flex;
   gap: 0.2rem;
-  margin-right: -0.7rem;
+  margin: 0 -0.7rem 0 auto;
 }
 
 .nav .ic {
@@ -671,16 +689,6 @@ strong, b {
   transform: scale(1.1);
 }
 
-/* 压在楼上的标志：垫一块奶白圆底，和 PoCow 绿绒上那枚一样 */
-.front .mark {
-  width: 44px;
-  height: 44px;
-  padding: 10px 10px 12px;
-  border-radius: 50%;
-  background: #fffdf6;
-  box-shadow: 0 2px 6px #0006;
-}
-
 .about {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -698,6 +706,10 @@ strong, b {
 
 .about > .title + .lead {
   margin-top: 0.5rem;
+}
+
+.about > .title:has(.mark) + .lead {
+  margin-top: 1rem;
 }
 
 .more {
@@ -1265,15 +1277,6 @@ strong, b {
 
   .front-live .nav {
     height: 60px;
-  }
-
-  .front-live .mark {
-    width: 34px;
-    height: 31px;
-    padding: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
   }
 
   .front-live .tower {
