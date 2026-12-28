@@ -28,16 +28,18 @@ function IconLink({ label, children, ...rest }: { label: string } & AnchorHTMLAt
   );
 }
 
-/** at 是现在在哪页，对应的图标涂黑 */
-export function Nav({ at, name = false }: { at?: 'room' | 'people'; name?: boolean }) {
+/** at 是现在在哪页，对应的图标涂黑。首页的标志在标题里，角上不再放一个 */
+export function Nav({ at, home = true }: { at?: 'room' | 'people'; home?: boolean }) {
   const { t } = useI18n();
   const { me } = useStore();
   return (
     <nav className="nav">
-      <a className="home" href="#/" aria-label={t('nav.home')} title={t('nav.home')}>
-        <Mark />
-        {name && <Logo />}
-      </a>
+      {home && (
+        <a className="home" href="#/" aria-label={t('nav.home')} title={t('nav.home')}>
+          <Mark />
+          <Logo />
+        </a>
+      )}
       <div>
         {isDone(me) && (
           <IconLink label={t('nav.room')} href="#/room" aria-current={at === 'room' ? 'page' : undefined}>
@@ -83,7 +85,7 @@ export function Front({ live, neighbor, at, children }: { live?: ReactNode; neig
           )}
         </div>
       </div>
-      <Nav at={at} />
+      <Nav at={at} home={!!live} />
       <div className="about">{children}</div>
     </main>
   );
