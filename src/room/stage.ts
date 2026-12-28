@@ -114,7 +114,14 @@ const outside = () =>
       c=mix(c,town,m.r);gl_FragColor=vec4(mix(c,vec3(1.,.84,.5),m.g*lights),1.);}`,
   });
 
-/* ---------- 累积：灯每一帧挪一点，几十帧平均下来，影子就是软的 ---------- */
+/* ---------- 累积：灯每一帧挪一点，几十帧平均下来，影子就是软的 ----------
+ *
+ * 单独一帧的影子是硬的，不能给人看。所以：
+ *   刚打开：磨匀了才算好（onReady），这之前页面上是平面版；
+ *   换了答案：变了以后的一帧 × （屏幕上那张 ÷ 变之前的一帧）。没变的地方正好约掉，影子还是原来那么软；
+ *   影子有多深跟墙是什么颜色无关，所以换墙漆也不会闪；
+ *   停下来：重新磨，一边磨一边从上面那张慢慢换过去。
+ */
 
 const SCREEN = 'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}';
 
@@ -164,28 +171,59 @@ export class Stage {
   private from = live(DAY);
   private to = live(DAY);
   private now = live(DAY);
+  private mood: Mood | null = null;
   private moodStart = -1;
 
   private shot: THREE.WebGLRenderTarget;
   private sum: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  /** 变之前：屏幕上那张、那一刻单独的一帧；变的时候合出来的那张 */
+  private old: THREE.WebGLRenderTarget;
+  private was: THREE.WebGLRenderTarget;
+  private seen: THREE.WebGLRenderTarget;
   private mix = new THREE.ShaderMaterial({
     uniforms: { a: { value: null }, b: { value: null }, k: { value: 1 } },
     vertexShader: SCREEN,
     fragmentShader: 'varying vec2 p;uniform sampler2D a,b;uniform float k;void main(){gl_FragColor=mix(texture2D(a,p),texture2D(b,p),k);}',
     depthTest: false,
   });
-  private out = new THREE.ShaderMaterial({
-    uniforms: { a: { value: null } },
+  private swap = new THREE.ShaderMaterial({
+    uniforms: { shot: { value: null }, old: { value: null }, was: { value: null }, k: { value: 1 }, px: { value: new THREE.Vector2() } },
     vertexShader: SCREEN,
-    fragmentShader: `varying vec2 p;uniform sampler2D a;void main(){gl_FragColor=vec4(texture2D(a,p).rgb,1.);
+    // 没变的点直接用屏幕上那张。变了的，比例取周围九个点的中位数：拿走的东西边上那圈细线就滤掉了，影子的边还在
+    fragmentShader: `varying vec2 p;uniform sampler2D shot,old,was;uniform float k;uniform vec2 px;
+      vec3 r[9];
+      void sort(int a,int b){vec3 t=min(r[a],r[b]);r[b]=max(r[a],r[b]);r[a]=t;}
+      void main(){
+        vec3 now=texture2D(shot,p).rgb,then=texture2D(was,p).rgb,c=now;
+        if(k>0.){
+          for(int i=0;i<9;i++){vec2 q=p+px*vec2(float(i%3)-1.,float(i/3)-1.);r[i]=clamp((texture2D(old,q).rgb+.002)/(texture2D(was,q).rgb+.002),.3,3.);}
+          sort(1,2);sort(4,5);sort(7,8);sort(0,1);sort(3,4);sort(6,7);sort(1,2);sort(4,5);sort(7,8);sort(0,3);
+          sort(5,8);sort(4,7);sort(3,6);sort(1,4);sort(2,5);sort(4,7);sort(4,2);sort(6,4);sort(4,2);
+          vec3 d=abs(now-then)/(then+.02);
+          c=mix(texture2D(old,p).rgb,now*r[4],smoothstep(.002,.02,max(d.r,max(d.g,d.b))));
+        }
+        gl_FragColor=vec4(c,1.);}`,
+    depthTest: false,
+  });
+  private out = new THREE.ShaderMaterial({
+    uniforms: { a: { value: null }, b: { value: null }, k: { value: 1 } },
+    vertexShader: SCREEN,
+    fragmentShader: `varying vec2 p;uniform sampler2D a,b;uniform float k;void main(){gl_FragColor=vec4(mix(texture2D(a,p).rgb,texture2D(b,p).rgb,k),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
     depthTest: false,
   });
   private count = 0;
+  /** 屏幕上现在有几成是重新磨的那张 */
+  private fresh = 0;
+  /** 上一帧的时刻 */
+  private at = 0;
+  /** old 和 was 里有没有东西；这次变动之前的样子留好了没有 */
+  private hasOld = false;
+  private held = false;
   private raf = 0;
   private dead = false;
 
@@ -203,6 +241,8 @@ export class Stage {
     const rt = (o: THREE.RenderTargetOptions) => new THREE.WebGLRenderTarget(4, 4, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, ...o });
     this.shot = rt({ type: THREE.HalfFloatType, samples: 4 });
     this.sum = [rt({ type, depthBuffer: false }), rt({ type, depthBuffer: false })];
+    const plain = () => rt({ type: THREE.HalfFloatType, depthBuffer: false });
+    [this.old, this.was, this.seen] = [plain(), plain(), plain()];
 
     const pm = new THREE.PMREMGenerator(gl);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -253,12 +293,15 @@ export class Stage {
     if (w === this.shot.width && h === this.shot.height) return;
     this.gl.setPixelRatio(1);
     this.gl.setSize(w, h, false);
-    for (const t of [this.shot, ...this.sum]) t.setSize(w, h);
+    // 拍照的那台不用后面三张，省点显存
+    for (const t of [this.shot, ...this.sum, ...(this.live ? [this.old, this.was, this.seen] : [])]) t.setSize(w, h);
+    this.hasOld = this.held = false;
     this.wake();
   }
 
   /** 换成这间房。animate 时只有改了的那几样会动 */
   show(look: Look, animate = true) {
+    this.hold();
     const t = performance.now();
     const first = !this.look;
     const move = animate && !first;
@@ -308,7 +351,7 @@ export class Stage {
         // 还没答时门关着
         const leaf = (make ?? FURNISH.social[2])({ p, door: number, coat: seed });
         const to = make ? leaf.rotation.y : 0;
-        this.swing = { from: move && !other ? this.angle(t) : to, to, start: move ? t : -1e9 };
+        this.swing = { from: move && !other ? this.angle(t) : to, to, start: move && !other ? t : -1e9 };
         leaf.name = 'door';
         root.add(leaf);
       } else if (make) {
@@ -324,9 +367,12 @@ export class Stage {
     });
 
     const mood = MOODS[look.answers[0]] ?? DAY;
-    blend(this.from, this.now, this.now, 1);
-    this.to = live(mood);
-    this.moodStart = move ? t : -1;
+    if (mood !== this.mood) {
+      this.mood = mood;
+      blend(this.from, this.now, this.now, 1);
+      this.to = live(mood);
+      this.moodStart = move ? t : -1;
+    }
     this.look = { ...look };
     this.wake();
   }
@@ -362,7 +408,12 @@ export class Stage {
 
   private light(i: number) {
     const m = this.now;
-    // 第 0 帧摆在正中，动的时候一直用它，画面才不闪
+    // 第 0 帧是动的时候用的：影子淡一点、边糊一点。几个数是量出来的，这样跟磨匀了的差得最少
+    for (const [l, dark, blur] of [[this.sun, 1, 3], [this.fill, 0.6, 6], [this.key, 0.8, 6], [this.sky, 0.8, 6], [this.lamp, 0.9, 5]] as const) {
+      l.shadow.intensity = i ? 1 : dark;
+      l.shadow.radius = i ? 1 : blur;
+    }
+    // 灯摆在正中，动的时候一直不挪，画面才不闪
     const u = i ? halton(i, 2) : 0.5;
     const v = i ? halton(i, 3) : 0.35;
     const p = i ? halton(i, 5) : 0.5;
@@ -377,7 +428,7 @@ export class Stage {
     const a = i ? v * Math.PI * 2 : 1.9;
     const z = Math.sqrt(1 - r * r);
     this.fill.color.copy(m.fill);
-    this.fill.intensity = m.fillPower;
+    this.fill.intensity = m.fillPower * (i ? 1 : 0.72);
     this.fill.position.copy(this.fill.target.position).add(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r * 0.8 + 0.18, z).normalize().multiplyScalar(8));
 
     this.sky.color.copy(m.sky);
@@ -410,29 +461,86 @@ export class Stage {
     this.gl.render(this.quad, this.flat);
   }
 
-  private frame(t: number) {
-    const moving = this.pose(t);
-    if (moving) this.count = 0;
-    const i = this.count;
+  /** a、b 按 k 混在一起。to 留空就是画到屏幕上 */
+  private blend(a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget, k: number, to: THREE.WebGLRenderTarget | null) {
+    const m = to ? this.mix : this.out;
+    m.uniforms.a.value = a.texture;
+    m.uniforms.b.value = b.texture;
+    m.uniforms.k.value = k;
+    this.pass(m, to);
+  }
+
+  /** 按第 i 个灯位画一帧到 shot */
+  private render(i: number) {
     this.light(i);
     this.aim(i ? halton(i, 2) - 0.5 : 0, i ? halton(i, 3) - 0.5 : 0);
     this.gl.setRenderTarget(this.shot);
     this.gl.render(this.scene, this.cam);
-
-    // 第 0 帧影子是硬的，只在动的时候用；停下来以后从第 1 帧重新平均
-    const [prev, next] = this.sum;
-    this.mix.uniforms.a.value = prev.texture;
-    this.mix.uniforms.b.value = this.shot.texture;
-    this.mix.uniforms.k.value = i <= 1 ? 1 : 1 / i;
-    this.pass(this.mix, next);
-    this.sum = [next, prev];
-    this.count = i + 1;
-    return moving || this.count <= this.samples;
   }
 
-  private present() {
-    this.out.uniforms.a.value = this.sum[0].texture;
-    this.pass(this.out, null);
+  /** 再磨一帧：从第 1 帧开始平均 */
+  private grind() {
+    const i = Math.max(1, this.count);
+    this.render(i);
+    const [prev, next] = this.sum;
+    this.blend(prev, this.shot, 1 / i, next);
+    this.sum = [next, prev];
+    this.count = i + 1;
+  }
+
+  /** 房间要变了：留下屏幕上这张，再照这一刻的样子单画一帧，等着跟变了以后的比 */
+  private hold() {
+    if (!this.live || !this.look || !this.at || this.held) return;
+    if (this.hasOld || this.fresh > 0) {
+      this.blend(this.seen, this.sum[0], this.fresh, this.old);
+      this.pose(this.at);
+      this.render(0);
+      this.blend(this.shot, this.shot, 1, this.was);
+      this.hasOld = true;
+    }
+    this.held = true;
+  }
+
+  /** 画到屏幕上。还没完就返回 true */
+  private step(t: number) {
+    this.at = t;
+    const moving = this.pose(t);
+    if (moving || !this.count) {
+      this.render(0);
+      const u = this.swap.uniforms;
+      u.shot.value = this.shot.texture;
+      u.old.value = this.old.texture;
+      u.was.value = this.was.texture;
+      u.k.value = this.hasOld ? 1 : 0;
+      // 隔两三个像素取一点，比边上那圈线宽
+      u.px.value.set(2.5 / this.shot.width, 2.5 / this.shot.height);
+      this.pass(this.swap, this.seen);
+      this.held = false;
+      this.count = 1;
+      this.fresh = 0;
+    } else {
+      this.grind();
+      // 头几帧还没磨匀，先不用；后面越匀用得越多，磨到七成就全换过来
+      const k = Math.min(1, Math.max(0, (this.count - 1) / this.samples - 0.15) / 0.55);
+      this.fresh = k * k * (3 - 2 * k);
+    }
+    this.blend(this.seen, this.sum[0], this.fresh, null);
+    return this.count <= this.samples;
+  }
+
+  private fences: WebGLSync[] = [];
+  /** 在这里插个记号，好知道显卡画到哪了 */
+  private mark() {
+    const c = this.gl.getContext() as WebGL2RenderingContext;
+    const f = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    c.flush();
+    if (f) this.fences.push(f);
+  }
+  /** 显卡手上还压着几份没画完。只管往里塞，慢的机器会攒下十几秒的活，页面也跟着卡 */
+  private pending() {
+    const c = this.gl.getContext() as WebGL2RenderingContext;
+    while (this.fences.length && (c.isContextLost() || c.getSyncParameter(this.fences[0], c.SYNC_STATUS) === c.SIGNALED)) c.deleteSync(this.fences.shift()!);
+    return this.fences.length;
   }
 
   private wake() {
@@ -442,13 +550,22 @@ export class Stage {
     const loop = (t: number) => {
       this.raf = 0;
       if (this.dead) return;
-      // 连着几帧都慢：老手机，或者没有显卡。影子粗一点，总共只磨一秒出头，别让人点不动
+      if (this.pending() > 1) {
+        this.raf = requestAnimationFrame(loop);
+        return;
+      }
+      // 连着几帧都慢：老手机，或者没有显卡。影子粗一点，总共只磨两秒来钟
       if (last) this.slow = t - last > 70 ? this.slow + 1 : 0;
-      if (this.slow === 3) this.samples = Math.max(4, Math.min(this.samples, Math.round(1200 / (t - last))));
+      if (this.slow === 3) this.samples = Math.max(8, Math.min(this.samples, Math.round(2000 / (t - last))));
       last = t;
-      const more = this.frame(t);
-      // 停下来以后，头几帧的影子还没磨匀，先留着动的时候最后那一张，免得闪
-      if (this.count === 1 || this.count > 10 || !more) this.present();
+      const more = this.step(t);
+      this.mark();
+      // 头一回磨匀了才亮出来。一直有人在点、老停不下来，两秒半也亮
+      this.since ||= t;
+      if (this.onReady && (!more || t - this.since > 2500)) {
+        this.onReady();
+        this.onReady = undefined;
+      }
       if (more) this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
@@ -456,43 +573,38 @@ export class Stage {
 
   private live = false;
   private slow = 0;
-  /** 开始自己刷新；拍照用的那台不开 */
-  start() {
+  private since = 0;
+  private onReady?: () => void;
+  /** 开始自己刷新；拍照用的那台不开。影子磨匀了、能给人看了，叫一声 onReady */
+  start(onReady: () => void) {
     this.live = true;
+    this.onReady = onReady;
+    for (const t of [this.old, this.was, this.seen]) t.setSize(this.shot.width, this.shot.height);
     this.wake();
   }
 
-  /** 一口气画完，拿来拍照。每画几帧让出一次，不卡住页面 */
-  async still(look: Look, batch = 6, draft?: (b: Blob) => void): Promise<Blob | null> {
+  /** 一口气画完，拿来拍照。每画几帧让出一次，不卡住页面。limit 是最多画几毫秒，慢的机器影子粗一点 */
+  async still(look: Look, limit = Infinity): Promise<Blob | null> {
     this.show(look, false);
+    this.pose(performance.now());
     this.count = 1;
-    let samples = this.samples;
     const t0 = performance.now();
-    while (this.count <= samples) {
-      for (let k = 0; k < batch && this.count <= samples; k++) this.frame(performance.now());
-      await new Promise((r) => setTimeout(r));
+    while (this.count <= this.samples && (this.count < 12 || performance.now() - t0 < limit)) {
+      for (let k = 0; k < 4; k++) this.grind();
+      this.mark();
+      do await new Promise((r) => setTimeout(r));
+      while (!this.dead && this.pending());
       if (this.dead) return null;
-      if (draft) {
-        const rough = await this.photo();
-        if (rough) draft(rough);
-        draft = undefined;
-        // 有人等着看：按头几帧的速度，剩下的最多再画五秒
-        samples = Math.min(samples, batch + Math.round((5000 * batch) / (performance.now() - t0)));
-      }
     }
-    return this.photo();
-  }
-
-  /** 画完当场取图：画布的内容过了这一拍就没了 */
-  private photo(): Promise<Blob | null> {
-    this.present();
+    // 画完当场取图：画布的内容过了这一拍就没了
+    this.blend(this.sum[0], this.sum[0], 1, null);
     return new Promise((r) => this.gl.domElement.toBlob(r, 'image/webp', 0.88));
   }
 
   dispose() {
     this.dead = true;
     cancelAnimationFrame(this.raf);
-    for (const t of [this.shot, ...this.sum]) t.dispose();
+    for (const t of [this.shot, ...this.sum, this.old, this.was, this.seen]) t.dispose();
     this.gl.dispose();
     this.gl.forceContextLoss();
   }

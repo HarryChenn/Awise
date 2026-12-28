@@ -12,6 +12,8 @@ interface Shot {
   url: string | null;
   hear: Set<(url: string) => void>;
 }
+/** 有人等着看，一间最多画这么久 */
+const PATIENCE = 5000;
 const shots = new Map<string, Shot>();
 const keyOf = (l: Look) => `${l.id}/${l.paint}/${l.answers.join('')}/${lineCount(l)}`;
 const ready = (l: Look) => (isSample(l.id) ? `${import.meta.env.BASE_URL}covers/${l.id}.webp` : (shots.get(keyOf(l))?.url ?? null));
@@ -21,12 +23,6 @@ let queue: Promise<unknown> = Promise.resolve();
 let idle = 0;
 
 async function shoot(look: Look, shot: Shot) {
-  const put = (b: Blob) => {
-    const old = shot.url;
-    const url = (shot.url = URL.createObjectURL(b));
-    shot.hear.forEach((f) => f(url));
-    if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
-  };
   try {
     const { Stage, fontReady } = await loadStage();
     await fontReady();
@@ -34,9 +30,11 @@ async function shoot(look: Look, shot: Shot) {
     const canvas = document.createElement('canvas');
     stage ??= new Stage(canvas, 40);
     stage.size(828, 612);
-    // 先交一张粗的占住位置，慢的机器也不会对着空墙等
-    const blob = await stage.still(look, 4, put);
-    if (blob) put(blob);
+    // 影子磨匀了才交，这之前页面上是平面版
+    const blob = await stage.still(look, PATIENCE);
+    if (!blob) return;
+    const url = (shot.url = URL.createObjectURL(blob));
+    shot.hear.forEach((f) => f(url));
   } catch {
     // 画不了：平面版顶着。别记成画过了，下回还能再试
     shots.delete(keyOf(look));
@@ -49,7 +47,7 @@ async function shoot(look: Look, shot: Shot) {
   }
 }
 
-/** 听这间房的图：粗的先到，精的后到 */
+/** 等这间房的图 */
 function watch(look: Look, hear: (url: string) => void): () => void {
   const key = keyOf(look);
   let shot = shots.get(key);

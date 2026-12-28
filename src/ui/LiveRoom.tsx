@@ -5,7 +5,7 @@ import { loadStage } from '../room/load';
 import { PAINTS } from '../room/paints';
 import type { Look, Stage } from '../room/stage';
 
-/** 会动的那间房：答一题，添一样东西。3D 没来之前、来不了的时候，是平面的那张 */
+/** 会动的那间房：答一题，添一样东西。3D 没画好之前、画不了的时候，是平面的那张 */
 export function LiveRoom({ look, children }: { look: Look; children?: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
@@ -44,8 +44,7 @@ export function LiveRoom({ look, children }: { look: Look; children?: ReactNode 
       watch = new ResizeObserver(fit);
       watch.observe(el);
       s.show(last.current, false);
-      s.start();
-      setReady(true);
+      s.start(() => !gone && setReady(true));
     })().catch(() => {
       // 画不了 3D：留着平面的那张，答一题也添一样东西
     });
