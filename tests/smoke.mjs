@@ -263,6 +263,46 @@ const again = async () => {
   await page.close();
 };
 
+/** 影子不许先硬后软：房间亮出来以后、换了一题以后，没动过的那块墙一直是一个颜色 */
+const shadow = async () => {
+  const page = await open({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem('awise-me', JSON.stringify({ id: 'aaaab', name: '阿平', paint: 1, answers: [1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 0], weights: Array(12).fill(1) }));
+    // 画布画完就清空，读不到颜色；这里让它留着
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, more) {
+      return get.call(this, kind, kind === 'webgl2' ? { ...more, preserveDrawingBuffer: true } : more);
+    };
+  });
+  await page.goto(`${base}#/edit/6`);
+  await page.waitForSelector('.live[data-ready=true]');
+  const jump = await page.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    // 窗和吊灯之间、架子上面的那块后墙
+    const wall = () => {
+      const g = document.querySelector('.live canvas');
+      c.drawImage(g, g.width * 0.28, g.height * 0.13, g.width * 0.1, g.height * 0.12, 0, 0, 1, 1);
+      return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const watch = async (ms) => {
+      const seen = [];
+      for (const t0 = performance.now(); performance.now() - t0 < ms || seen.length < 8; ) {
+        await new Promise(requestAnimationFrame);
+        seen.push(wall());
+      }
+      if (!seen.every((s) => s.every(Boolean))) throw new Error(`没读到墙的颜色：${seen[0]}`);
+      return Math.max(...[0, 1, 2].map((k) => Math.max(...seen.map((s) => s[k])) - Math.min(...seen.map((s) => s[k]))));
+    };
+    const lit = await watch(1500);
+    const picked = watch(3500);
+    document.querySelectorAll('.choices label')[3].click();
+    return [lit, await picked];
+  });
+  say(`墙的颜色差：亮出来以后 ${jump[0]}，换了一题 ${jump[1]}`);
+  assert.ok(Math.max(...jump) <= 8, '墙上的影子闪了');
+  await page.close();
+};
+
 try {
   const lines = {
     流程: flow,
@@ -270,6 +310,7 @@ try {
     来回: back,
     平面: flat,
     重下: again,
+    影子: shadow,
     电脑: () => look({ width: 1280, height: 800 }, 'desk', 'en-US'),
     手机: () => look({ width: 360, height: 640 }, 'phone', 'en-US'),
   };
