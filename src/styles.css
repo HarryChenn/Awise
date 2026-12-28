@@ -1,0 +1,1356 @@
+/*
+ * 和 PlaVin、PoCow 是同一个人做的，看着是一家，但这里是一栋住着人的楼。
+ *
+ * 一家人的部分：
+ * - 白底、近黑的字、几乎不用边框；分组靠留白，标题大而紧，说明用灰字。
+ * - Geist 配思源黑体。Archivo 只印在物件上（这里是门牌和闹钟）。
+ * - 主要操作是黑色圆键或黑胶囊；次要的是图标或灰字。图标一律 lucide。
+ * - 场景是真东西：那边是唱机、牌桌，这边是房间。
+ *
+ * 这栋楼自己的部分：
+ * - 每个人是一间房，每个答案是房里的一样东西。房间当封面用，四边就是房间的四边。
+ * - 房间之间隔着楼板；自己布置时上下有邻居，两个人比的时候中间是一面墙。
+ * - 红色只标要谈的事：房间里的号码、单子上的号码、碰到的底线。别处不用。
+ */
+:root {
+  --bg: #fff;
+  --ink: #111;
+  --soft: #737370;
+  --fill: #f5f5f3;
+  --red: #d5401f;
+  --slab: #e6dfd1;
+  --float: 0 8px 30px -14px #0006;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --edge: clamp(1.25rem, 4vw, 3.5rem);
+  color-scheme: light;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Geist Variable', 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3, p, ul, ol, dl, dd, fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+h1:focus {
+  outline: 0;
+}
+
+ul, ol {
+  list-style: none;
+}
+
+i, em {
+  font-style: normal;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button, input, select {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+svg {
+  display: block;
+  flex: none;
+}
+
+strong, b {
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@media (hover: none) {
+  a:active,
+  button:active:not(:disabled) {
+    opacity: 0.6;
+  }
+}
+
+/* ---------- 部件，和 PoCow、PlaVin 一样的尺寸 ---------- */
+
+/* 图标圆键 */
+.ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transition: background 0.15s;
+}
+
+.ic:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+.ic:disabled {
+  color: #0005;
+}
+
+.ic svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.6;
+}
+
+.lang {
+  font-size: 0.85rem;
+  font-weight: 550;
+}
+
+/* 主操作：黑色圆键，旁边写着做什么 */
+.start {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: max-content;
+  max-width: 100%;
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  transition: transform 0.2s var(--ease);
+}
+
+.go svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.8;
+}
+
+.start:hover:not(:disabled) .go {
+  transform: scale(1.05);
+}
+
+.start:active:not(:disabled) .go {
+  transform: scale(0.97);
+}
+
+.start:disabled {
+  opacity: 0.32;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1.3rem 0 1rem;
+  border-radius: 99px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 550;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.pill:hover {
+  background: #333;
+}
+
+.pill svg,
+.text svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+
+/* 灰字按钮 */
+.text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  color: var(--soft);
+  text-align: left;
+}
+
+.text:hover {
+  color: var(--ink);
+}
+
+.text.strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 99px;
+  background: var(--fill);
+}
+
+.seg button {
+  flex: 1;
+  min-width: 44px;
+  min-height: 38px;
+  padding: 0 1.1rem;
+  border-radius: 99px;
+  color: var(--soft);
+  font-size: 0.93rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.seg button:hover {
+  color: var(--ink);
+}
+
+.seg button[aria-pressed='true'] {
+  background: #fff;
+  box-shadow: 0 1px 4px #0002;
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.count {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+/* 灰底上的灰字压深一档，保证看得清 */
+.seg, .tag, .field {
+  --soft: #686865;
+}
+
+/* 输入框：灰底，名字写在框里 */
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+  height: 48px;
+  padding: 0 1rem;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.field:focus-within {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.field > span, .field > label {
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.field input, .field select {
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  caret-color: var(--red);
+  font-size: 1rem;
+}
+
+.field input {
+  flex: 1;
+  width: 0;
+}
+
+.field select {
+  appearance: none;
+  padding-right: 1.1rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23737370' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right center / 9px;
+  cursor: pointer;
+}
+
+.field > select:last-child {
+  flex: 1;
+  width: 0;
+  text-overflow: ellipsis;
+}
+
+.field input::placeholder {
+  color: #8d8d89;
+  opacity: 1;
+}
+
+.field .ic {
+  margin-right: -0.9rem;
+}
+
+.field .ic:hover:not(:disabled) {
+  background: #0000000d;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.2rem;
+}
+
+.tag {
+  flex: none;
+  padding: 0.1rem 0.55rem;
+  border-radius: 99px;
+  background: var(--fill);
+  color: var(--soft);
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tag-ink {
+  background: var(--ink);
+  color: #fff;
+}
+
+.tag-red {
+  background: var(--red);
+  color: #fff;
+}
+
+.note {
+  color: var(--soft);
+  font-size: 0.92rem;
+}
+
+.bad {
+  color: #b3260b;
+}
+
+.lead {
+  color: var(--soft);
+  font-size: 1.05rem;
+  text-wrap: pretty;
+}
+
+.dots span {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.dots span:not(:last-child)::after {
+  content: ' ·';
+}
+
+.title {
+  font-size: clamp(2.6rem, 5vw, 4.2rem);
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.title + .lead, .ask-title + .lead {
+  margin-top: 0.3rem;
+}
+
+.title small {
+  margin-left: 0.32em;
+  font-size: 0.62em;
+  letter-spacing: 0;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+/* 钥匙孔当 i：头比字身高一点，脚踩在基线上 */
+.logo svg {
+  width: 0.245em;
+  height: 0.755em;
+  margin: 0 0.035em 0 0.045em;
+  fill: currentColor;
+}
+
+.mark {
+  width: 32px;
+  height: 32px;
+}
+
+.mark-disc {
+  fill: var(--ink);
+}
+
+.mark-hole {
+  fill: #fff;
+}
+
+/* ---------- 房间：四边就是房间的四边 ---------- */
+.room {
+  position: relative;
+  aspect-ratio: 4.6 / 3.4;
+  background: var(--wall);
+  /* 盒子里面深，边上暗一圈 */
+  box-shadow: 0 0 0 1px #0000001f;
+}
+
+.room > img, .room > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: fade 0.35s ease-out;
+}
+
+.live > canvas {
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.4s ease-out;
+}
+
+.live[data-ready='true'] > canvas {
+  opacity: 1;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 这一题说的东西会摆在这里 */
+.here {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  margin: -7.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px #0007;
+  pointer-events: none;
+}
+
+.here::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff;
+  animation: ping 1.8s ease-out infinite;
+}
+
+@keyframes ping {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+/* 点东西改答案：指针移到房间上才露出来，手机上用下面的单子 */
+.spots a {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -18px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.spots a::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px #0008;
+  transition: transform 0.2s var(--ease);
+}
+
+.spots a:hover::before {
+  transform: scale(1.5);
+}
+
+@media (hover: hover) {
+  .live:hover .spots a {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .spots {
+    display: none;
+  }
+}
+
+.pin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--red);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.room > .pin {
+  position: absolute;
+  margin: -13px;
+  box-shadow: 0 0 0 2px #fff, 0 2px 8px #0008;
+}
+
+/* ---------- 左边一栋楼，右边白纸黑字 ---------- */
+.front {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: clip;
+}
+
+.street {
+  position: relative;
+}
+
+.tower {
+  --beam: clamp(9px, 1.05vw, 16px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: var(--beam);
+  padding: var(--beam);
+  background: var(--slab);
+  box-shadow: inset -3px 0 0 #0000000f, 0 10px 40px -8px #0007;
+}
+
+.front-live .tower {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 邻居暗一点，看得出哪间是自己的 */
+.front-live .tower > .room:not(.live) {
+  filter: brightness(0.86) saturate(0.85);
+}
+
+@media (min-width: 821px) {
+  .street {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* 楼从左边伸进来，上下都伸出画面 */
+  .tower {
+    position: absolute;
+    inset: -40vh 1.5vw -40vh -7vw;
+  }
+
+  .front-live .tower {
+    left: calc(var(--beam) * -1);
+  }
+}
+
+@media (min-width: 821px) and (max-aspect-ratio: 1 / 1) {
+  .tower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.nav {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: content-box;
+  height: 80px;
+  padding: env(safe-area-inset-top) var(--edge) 0;
+  pointer-events: none;
+}
+
+.nav > * {
+  pointer-events: auto;
+}
+
+.nav > div {
+  display: flex;
+  gap: 0.2rem;
+  margin-right: -0.7rem;
+}
+
+.nav .ic {
+  color: var(--soft);
+}
+
+.nav .ic:hover, .nav .ic[aria-current] {
+  color: var(--ink);
+}
+
+.nav .ic[aria-current] svg {
+  stroke-width: 2.1;
+}
+
+.home {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  border-radius: 99px;
+  font-size: 1.15rem;
+}
+
+.home .mark {
+  transition: transform 0.2s var(--ease);
+}
+
+.home:hover .mark {
+  transform: scale(1.1);
+}
+
+/* 压在楼上的标志：奶白底，和 PoCow 绿绒上那枚一样 */
+.front .mark {
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 2px 4px #0007);
+}
+
+.front .mark-disc {
+  fill: #fffdf6;
+}
+
+.front .mark-hole {
+  fill: var(--ink);
+}
+
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  align-self: center;
+  justify-self: center;
+  width: 100%;
+  max-width: calc(29rem + var(--edge) * 2);
+  padding: 6rem var(--edge) 3rem;
+}
+
+.about > .start {
+  margin-top: 2.2rem;
+}
+
+.about > .title + .lead {
+  margin-top: 0.5rem;
+}
+
+.more {
+  margin-top: 2.8rem;
+}
+
+.more h2 {
+  margin-bottom: 0.8rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.more .bad:empty {
+  display: none;
+}
+
+.more .bad, .more .text {
+  margin-top: 0.4rem;
+}
+
+.under {
+  margin-top: 0.9rem;
+  text-wrap: pretty;
+}
+
+.by-hand {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+/* ---------- 布置：一次一题 ---------- */
+.ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ask-title {
+  font-size: clamp(1.9rem, 3.3vw, 2.7rem);
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.ask > .field {
+  margin-top: 1.8rem;
+}
+
+.choices {
+  display: grid;
+  margin-top: 1.4rem;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 50px;
+  color: var(--soft);
+  font-size: 1.3rem;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.choices input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choices label:hover, .choices label:has(:checked) {
+  color: var(--ink);
+}
+
+.choices label:has(:checked) {
+  font-weight: 620;
+}
+
+.choices label:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.choices svg {
+  width: 21px;
+  height: 21px;
+  opacity: 0;
+  stroke-width: 2.4;
+}
+
+.choices label:has(:checked) svg {
+  opacity: 1;
+}
+
+.weigh {
+  margin-top: 1.3rem;
+}
+
+/* 有没有这句话都占着地方，按钮不跳 */
+.weigh .note {
+  min-height: 1.55em;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.move {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.6rem;
+}
+
+.move > .ic {
+  margin-left: -0.7rem;
+}
+
+.paints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.4rem;
+}
+
+.paints legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.paints input {
+  display: block;
+  appearance: none;
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--wall);
+  box-shadow: inset 0 0 0 1px #0000001a;
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+
+.paints input:checked {
+  box-shadow: inset 0 0 0 1px #0000001a, 0 0 0 3px #fff, 0 0 0 5px var(--ink);
+}
+
+.facts-form {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.2rem;
+}
+
+.facts-form .count {
+  margin: 0.4rem 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.tick input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+/* ---------- 单子：左边灰字是什么事，右边黑字是答案 ---------- */
+.lines {
+  margin-top: 1.4rem;
+}
+
+.lines li > a, .lines > div {
+  display: grid;
+  grid-template-columns: 7.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 40px;
+}
+
+.lines span, .lines dt {
+  color: var(--soft);
+}
+
+.lines b {
+  font-weight: 500;
+}
+
+.lines a:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.rest {
+  margin-top: 0.4rem;
+}
+
+/* ---------- 整页：别人的房间、两间比 ---------- */
+.page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: calc(80px + env(safe-area-inset-top)) var(--edge) 5rem;
+}
+
+.page section {
+  margin-top: 2.6rem;
+}
+
+/* 一整行大字就是输入框，和 PlaVin 的搜索一样 */
+.seek {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: clamp(1rem, 4vw, 3.2rem);
+}
+
+.seek input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  caret-color: var(--red);
+  font-size: clamp(1.9rem, 5.6vw, 4.2rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+}
+
+.seek input::placeholder {
+  color: #c9c9c5;
+  opacity: 1;
+}
+
+.seek + .bad {
+  min-height: 1.55em;
+}
+
+.count-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.8rem;
+  margin-bottom: 1.4rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.count-title small {
+  color: var(--soft);
+  font-size: 0.92rem;
+  font-weight: 400;
+}
+
+.crates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 2.8rem clamp(1rem, 3vw, 2.4rem);
+}
+
+.crates a {
+  display: grid;
+  border-radius: 2px;
+}
+
+.crates .room {
+  margin-bottom: 0.9rem;
+  box-shadow: 0 0 0 1px #0000000a, 0 18px 40px -26px #0008;
+  transition: transform 0.5s var(--ease);
+}
+
+@media (hover: hover) {
+  .crates a:hover .room {
+    transform: translateY(-5px);
+  }
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 1.05rem;
+}
+
+.line strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 同一层楼的两间，中间隔一面墙 */
+.floor {
+  --beam: clamp(7px, 1.1vw, 16px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--beam);
+  max-width: 1180px;
+  margin: 0.4rem auto 0;
+  padding: var(--beam);
+  background: var(--slab);
+  box-shadow: 0 24px 60px -34px #0009;
+}
+
+.floor-one {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.doors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 1180px;
+  margin: 0.9rem auto 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+.score {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  width: clamp(76px, 11vw, 136px);
+  height: clamp(76px, 11vw, 136px);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 10px 30px -8px #000a;
+  color: #fff;
+  font-size: clamp(0.9rem, 1.5vw, 1.25rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: clamp(76px, 11vw, 136px);
+  transform: translate(-50%, -50%);
+  animation: pop 0.45s var(--ease) 0.25s backwards;
+}
+
+.score b {
+  font-size: 2.5em;
+  font-weight: 620;
+  letter-spacing: -0.04em;
+}
+
+.score[data-clash='true'] {
+  background: var(--red);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+}
+
+.verdict {
+  max-width: 1180px;
+  margin: 1.8rem auto 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 0 clamp(2rem, 6vw, 5.5rem);
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.sub {
+  margin-bottom: 1rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.talk {
+  display: grid;
+  gap: 1.7rem;
+}
+
+.talk li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.9rem;
+}
+
+.talk h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.6rem;
+  margin: 0.25rem 0;
+  color: var(--soft);
+}
+
+.sides b {
+  margin-left: 0.3rem;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.compare th, .compare td {
+  padding: 0.5rem 0.9rem 0.5rem 0;
+  text-align: left;
+  text-wrap: balance;
+  vertical-align: top;
+}
+
+.compare tr > :first-child {
+  width: 30%;
+}
+
+.compare th {
+  color: var(--soft);
+  font-weight: 400;
+}
+
+.compare thead th {
+  padding-top: 0;
+  font-size: 0.85rem;
+}
+
+.compare th svg {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-left: 0.4rem;
+  color: var(--ink);
+  stroke-width: 2.4;
+  vertical-align: -2px;
+}
+
+.compare em {
+  color: var(--red);
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.contact {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.3rem;
+}
+
+.contact b {
+  min-width: 0;
+  user-select: all;
+}
+
+.acts {
+  margin-top: 2.2rem;
+}
+
+.visit {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: start;
+  gap: clamp(2rem, 5vw, 4.5rem);
+  padding-top: 1rem;
+}
+
+.visit .start {
+  margin-top: 1.8rem;
+}
+
+.visit .claim {
+  margin-top: 0.6rem;
+}
+
+.visit .sub {
+  margin: 2.4rem 0 0;
+}
+
+.visit .lines {
+  margin-top: 0.6rem;
+}
+
+/* ---------- 手机 ---------- */
+@media (max-width: 820px) {
+  .front {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  /* 首页：楼从顶上伸下来，按钮浮在上面 */
+  .tower {
+    margin: -9vw -5vw 0;
+  }
+
+  .tower > .room:nth-child(n + 5) {
+    display: none;
+  }
+
+  .front:not(.front-live) .nav > div {
+    margin-right: -0.3rem;
+    border-radius: 99px;
+    background: #fffffff2;
+    box-shadow: var(--float);
+  }
+
+  .nav {
+    height: 68px;
+  }
+
+  /* 布置时房间要看全：标题栏占一行，房间在它下面 */
+  .front-live {
+    padding-top: calc(60px + env(safe-area-inset-top));
+  }
+
+  .front-live .nav {
+    height: 60px;
+  }
+
+  .front-live .mark-disc {
+    fill: var(--ink);
+  }
+
+  .front-live .mark-hole {
+    fill: #fff;
+  }
+
+  .front-live .mark {
+    width: 32px;
+    height: 32px;
+    filter: none;
+  }
+
+  .front-live .tower {
+    margin: 0;
+    padding: var(--beam) 0;
+    box-shadow: 0 10px 24px -14px #0007;
+  }
+
+  .front-live .tower > .room:not(.live) {
+    display: none;
+  }
+
+  .about {
+    justify-self: start;
+    max-width: 36rem;
+    padding: 1.8rem var(--edge) 2rem;
+  }
+
+  .front-live .about {
+    padding-top: 1rem;
+  }
+
+  .about > .start {
+    margin-top: 1.6rem;
+  }
+
+  .more {
+    margin-top: 2rem;
+  }
+
+  .choices {
+    margin-top: 0.6rem;
+  }
+
+  .choices label {
+    min-height: 44px;
+    font-size: 1.15rem;
+  }
+
+  .weigh {
+    margin-top: 0.8rem;
+  }
+
+  .weigh .note {
+    margin-top: 0.3rem;
+  }
+
+  .move {
+    margin-top: 0.8rem;
+  }
+
+  .page {
+    padding-top: calc(68px + env(safe-area-inset-top));
+  }
+
+  .floor:not(.floor-one) {
+    margin-inline: calc(var(--edge) * -1);
+    padding-inline: 0;
+  }
+
+  .floor .pin {
+    width: 20px;
+    height: 20px;
+    margin: -10px;
+    font-size: 0.72rem;
+    box-shadow: 0 0 0 1.5px #fff, 0 1px 4px #0008;
+  }
+
+  .columns, .visit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .verdict {
+    margin-top: 1.2rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .crates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.8rem 1rem;
+  }
+
+  .crates .room {
+    margin-bottom: 0.6rem;
+  }
+
+  .lines li > a, .lines > div {
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
