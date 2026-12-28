@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 import { go } from '../route';
 import { useStore } from '../store';
 import { Front, IconBtn } from './bits';
-import { Logo } from './icons';
+import { Logo, Mark } from './icons';
 
 /** 布置到哪一步了：没写名字从头来，否则接着第一道没答的 */
 export const resumeStep = (name: string, answers: number[]) => {
@@ -24,6 +24,7 @@ export function Home({ bad = false }: { bad?: boolean }) {
   return (
     <Front>
       <h1 className="title" tabIndex={-1}>
+        <Mark />
         <Logo />
         {t('home.sub') && <small>{t('home.sub')}</small>}
       </h1>
