@@ -3,8 +3,9 @@ import { BedDouble, LayoutGrid } from 'lucide-react';
 import { decode, encode, linkOf } from '../engine/link';
 import type { Habit } from '../engine/habits';
 import { isDone, Profile } from '../engine/profile';
-import { samples } from '../engine/samples';
+import { isSample, samples } from '../engine/samples';
 import { LangSwitch, useI18n } from '../i18n';
+import { Flat } from '../room/Flat';
 import { project, spotOf, ZOOM } from '../room/frame';
 import { PAINTS } from '../room/paints';
 import { useCover } from '../room/snap';
@@ -57,12 +58,14 @@ export function Nav({ at, home = true }: { at?: 'room' | 'people'; home?: boolea
   );
 }
 
-/** 一间房的照片。没画好之前先露出墙漆的颜色 */
+/** 一间房的照片。没画好、画不出来、图没下下来，都有平面版垫着 */
 export function Room({ look, children }: { look: Look; children?: ReactNode }) {
   const url = useCover(look);
+  const [bad, setBad] = useState('');
   return (
     <div className="room" style={{ '--wall': PAINTS[look.paint].wall } as CSSProperties}>
-      {url && <img src={url} alt="" draggable={false} />}
+      {(!isSample(look.id) || bad === url) && <Flat look={look} />}
+      {url && bad !== url && <img src={url} alt="" draggable={false} onError={() => setBad(url)} />}
       {children}
     </div>
   );
@@ -75,9 +78,12 @@ export function Peek({ look, habit, answer }: { look: Look; habit: Habit; answer
   const { left, top } = project(spotOf(habit, answer));
   // 尽量放在正中，但不露出房间外面
   const off = (at: number) => `${Math.min(0, Math.max(100 - 100 * z, 50 - at * z))}%`;
+  const [bad, setBad] = useState('');
+  const style = { width: `${z * 100}%`, left: off(left), top: off(top) };
   return (
     <span className="peek" style={{ '--wall': PAINTS[look.paint].wall } as CSSProperties}>
-      {url && <img src={url} alt="" draggable={false} style={{ width: `${z * 100}%`, left: off(left), top: off(top) }} />}
+      {(!isSample(look.id) || bad === url) && <Flat look={look} style={style} />}
+      {url && bad !== url && <img src={url} alt="" draggable={false} style={style} onError={() => setBad(url)} />}
     </span>
   );
 }

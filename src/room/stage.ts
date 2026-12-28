@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Habit, HABITS, lineCount } from '../engine/habits';
 import { doorNumber } from '../engine/profile';
-import { BOARD, D, EYE, H, PLACE, W } from './frame';
-import { basics, board, FURNISH, LAMP, pendant, shell, WINDOW } from './furnish';
+import { BOARD, D, EYE, H, LAMP, PLACE, W, WINDOW } from './frame';
+import { basics, board, FURNISH, pendant, shell } from './furnish';
 import { drawn, drop, rng } from './kit';
-import { PAINTS } from './paints';
+import { PAINTS, SKY } from './paints';
 
 /** 画一间房只需要这几样 */
 export interface Look {
@@ -28,29 +28,29 @@ interface Mood {
   key: string; keyPower: number;
   bounce: number; env: number;
   lamp: number;
-  /** 窗外：天、太阳或月亮、它有多高、楼里亮了多少灯 */
+  /** 窗外那几样在 paints.ts 的 SKY */
   air: string; disc: string; high: number; lights: number;
 }
 
 const DAY: Mood = {
   sun: '#ffe2b0', sunPower: 11, sunAt: [-3.9, 7, -4.2], sky: '#eaf2ff', skyPower: 16,
   fill: '#fffaf2', fillPower: 1.45, key: '#fff0d8', keyPower: 1.7, bounce: 1.25, env: 0.3, lamp: 0,
-  air: '#cfe7f3', disc: '#fff6dc', high: 0.72, lights: 0,
+  ...SKY[1],
 };
 const MOODS: Mood[] = [
-  { ...DAY, sun: '#ffd596', sunAt: [-4.9, 5.7, -4.7], air: '#ffe3b3', disc: '#ff9d57', high: 0.4 },
+  { ...DAY, sun: '#ffd596', sunAt: [-4.9, 5.7, -4.7], ...SKY[0] },
   DAY,
   {
     ...DAY, sun: '#ff9a50', sunPower: 11, sunAt: [-5.8, 4.6, -4.3], sky: '#ffd8ba', skyPower: 12, fill: '#ffeadb', fillPower: 1.3,
-    key: '#ffc391', keyPower: 1.9, bounce: 0.95, env: 0.2, lamp: 2, air: '#ffb184', disc: '#ff5b3a', high: 0.28, lights: 0.4,
+    key: '#ffc391', keyPower: 1.9, bounce: 0.95, env: 0.2, lamp: 2, ...SKY[2],
   },
   {
     ...DAY, sun: '#a9bcf0', sunPower: 3, sky: '#8ea6e6', skyPower: 7, fill: '#d9dcf2', fillPower: 0.6,
-    key: '#b9c4f0', keyPower: 0.45, bounce: 0.5, env: 0.1, lamp: 5.2, air: '#33468a', disc: '#f6ecd2', high: 0.6, lights: 1,
+    key: '#b9c4f0', keyPower: 0.45, bounce: 0.5, env: 0.1, lamp: 5.2, ...SKY[3],
   },
   {
     ...DAY, sun: '#a9bcf0', sunPower: 3, sky: '#6a80cc', skyPower: 5, fill: '#c6cdf0', fillPower: 0.5,
-    key: '#a4b2ea', keyPower: 0.35, bounce: 0.42, env: 0.1, lamp: 5.6, air: '#141d45', disc: '#f6ecd2', high: 0.78, lights: 1,
+    key: '#a4b2ea', keyPower: 0.35, bounce: 0.42, env: 0.1, lamp: 5.6, ...SKY[4],
   },
 ];
 

@@ -72,6 +72,21 @@ describe('房间', () => {
   });
 });
 
+describe('平面的房间', () => {
+  it('每道题的每个答案都画得不一样，没答的那件事不画', async () => {
+    const { Flat } = await import('../src/room/Flat');
+    const draw = (answers: number[]) => renderToStaticMarkup(<Flat look={{ id: 'abcde', paint: 2, answers, weights: HABITS.map(() => 1) }} />);
+    const bare = HABITS.map(() => -1);
+    for (const [i, h] of HABITS.entries()) {
+      const seen = Array.from({ length: optionCount(h) }, (_, a) => draw(bare.map((v, k) => (k === i ? a : v))));
+      expect(new Set(seen).size, h).toBe(optionCount(h));
+      // 门没答之前是半开的，和「在走廊打个招呼」一样；别的事没答就什么也没有
+      if (h !== 'social') expect(seen, h).not.toContain(draw(bare));
+      for (const out of seen) expect(out, h).not.toMatch(/NaN|undefined|Infinity/);
+    }
+  });
+});
+
 describe('地址', () => {
   it('认得每一页，乱写的回首页', () => {
     expect(parseRoute('')).toEqual({ at: 'home' });

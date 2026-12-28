@@ -20,6 +20,18 @@ export interface Paint {
   /** 带一点墙色的黑 */
   ink: string;
 }
+/** 底线专用的红，八种墙漆都一样 */
+export const RED = '#d5341c';
+
+/** 窗外：天、太阳或月亮、它有多高、楼里亮了多少灯。跟着「几点睡」走，没答之前用 SKY[1] */
+export const SKY = [
+  { air: '#ffe3b3', disc: '#ff9d57', high: 0.4, lights: 0 },
+  { air: '#cfe7f3', disc: '#fff6dc', high: 0.72, lights: 0 },
+  { air: '#ffb184', disc: '#ff5b3a', high: 0.28, lights: 0.4 },
+  { air: '#33468a', disc: '#f6ecd2', high: 0.6, lights: 1 },
+  { air: '#141d45', disc: '#f6ecd2', high: 0.78, lights: 1 },
+];
+
 export const PAINTS: Paint[] = [
   { wall: '#e8d9bd', floor: '#d3b48a', tile: '#dcc19b', body: '#dcc6a0', deep: '#a97c4f', soft: '#f6ecd9', pale: '#fffaf0', pop: '#dc4a2a', pop2: '#2f5196', leaf: '#4d7350', ink: '#2b211a' },
   { wall: '#a9bb98', floor: '#7f966f', tile: '#8ba27b', body: '#93a983', deep: '#4f6845', soft: '#dbe4cd', pale: '#f8f7ec', pop: '#ef6237', pop2: '#f3bcb4', leaf: '#3f6a42', ink: '#1f2a1b' },

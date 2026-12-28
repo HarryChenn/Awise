@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { Habit } from '../engine/habits';
-import { BED, BOARD, D, DOORWAY, H, MID, W } from './frame';
+import { AJAR, ALARMS, BED, BLINDS, BOARD, COUNTER, D, DOOR, DOORWAY, H, HIGH, HOURS, LAMP, LOW, MID, SEATS, W, WINDOW } from './frame';
 import {
   arch, ball, box, column, crumple, cut, cyl, drawn, drum, fluted, glass, glow, group, lay, mat, pill, plane, printed, put, ring, rng, rope, tablet, turned,
 } from './kit';
-import type { Paint } from './paints';
+import { Paint, RED } from './paints';
 
 /**
  * 当舞台布景来做，不装真：
@@ -12,13 +12,7 @@ import type { Paint } from './paints';
  * 东西沿三条竖线对齐：床和窗、灶台和吊灯、门和钟。造型只用拱、圆柱、厚板这几样。
  */
 
-/** 底线专用的红，八种墙漆都一样 */
-const RED = '#d5341c';
 const BACK = -D / 2;
-
-/** 门洞、窗洞在后墙上的位置：[左, 右, 下, 上]，上面都是半圆 */
-export const DOOR = [DOORWAY - 0.43, DOORWAY + 0.43, 0, 2.16] as const;
-export const WINDOW = [BED - 0.56, BED + 0.56, 1.34, 2.86] as const;
 
 type P3 = [number, number, number];
 
@@ -158,7 +152,6 @@ export function basics(p: Paint, seed: number) {
 const NIGHT: P3 = [-0.76, 0.475, BACK + 0.26];
 const DESK = W / 2 - 0.34;
 const DESKTOP = 0.755;
-const COUNTER = 0.861;
 
 /** 每家的地毯不一样：偏心圆、对半错开、四分之一圆、宽条。只用墙的同色 */
 export const rugArt = (p: Paint, seed: number) =>
@@ -236,7 +229,6 @@ export function pendant(p: Paint, shade: THREE.MeshStandardMaterial) {
   lamp.castShadow = false;
   return put(group(lamp, put(cyl(0.006, 0.006, 0.6, mat(p.ink)), [0, 0.5, 0]), put(drum(0.075, 0.05, mat(p.deep, 'satin')), [0, 0.225, 0])), LAMP);
 }
-export const LAMP: P3 = [MID, 2.86, 0.1];
 
 /* ---------- 十二件事，每个答案一样东西 ---------- */
 
@@ -403,8 +395,6 @@ const pot = (p: Paint, color: string, r = 0.15, h = 0.14) =>
 const pan = (p: Paint) => group(turned([[0, 0], [0.12, 0], [0.15, 0.042], [0.14, 0.042], [0.112, 0.012], [0, 0.012]], mat(p.ink, 'satin')), put(pill(0.015, 0.2, mat(p.pop2)), [0.26, 0.036, 0], [0, 0, Math.PI / 2]));
 
 /** 上下两层厚板 */
-const LOW = 1.5;
-const HIGH = 2.08;
 const shelfBoard = (p: Paint, y: number) => put(lay(tablet(1.18, 0.27, 0.13), 0.055, mat(p.body, 'satin'), 0.018), [MID, y - 0.055, BACK + 0.13]);
 const onShelf = (o: THREE.Object3D, x: number, y: number, turn = 0) => put(o, [MID + x, y, BACK + 0.13], [0, turn, 0]);
 
@@ -419,8 +409,7 @@ const table = (p: Paint, cards: boolean) => {
   return g;
 };
 
-/** 圆墩子，来一个人添一个 */
-const SEATS: [number, number][] = [[-0.62, 0.8], [0.6, 0.86], [0.68, 0.06], [-0.66, 0.02]];
+/** 圆墩子 */
 const seats = (p: Paint, n: number) =>
   SEATS.slice(0, n).map(([x, z], i) => {
     const c = [p.pop, p.pop2, p.pop, p.pale][i];
@@ -530,9 +519,9 @@ const CLEAR: P3 = [1.3, 0, 1.12];
 
 export const FURNISH: Record<Habit, Make[]> = {
   // 几点睡：墙上的钟；窗外的天色在 stage.ts 的 MOODS
-  sleep: [10, 11, 0, 1, 2.5].map((h) => ({ p }) => put(clock(p, h), [DOORWAY, 2.74, BACK])),
+  sleep: HOURS.map((h) => ({ p }) => put(clock(p, h), [DOORWAY, 2.74, BACK])),
   // 几点起：床头的闹钟，还有卷帘放多低
-  wake: ['6:30', '8:00', '9:00', '10:00', '11:30'].map((t, i) => ({ p }) => group(put(alarm(p, t), NIGHT, [0, 0.1, 0]), blind(p, [1, 0.86, 0.68, 0.42, 0.12][i]))),
+  wake: ALARMS.map((t, i) => ({ p }) => group(put(alarm(p, t), NIGHT, [0, 0.1, 0]), blind(p, BLINDS[i]))),
   clean: [
     ({ p }) =>
       put(group(drum(0.2, 0.085, mat(p.pale, 'satin'), 0.03), put(drum(0.075, 0.026, mat(p.pop, 'satin'), 0.01), [0, 0.078, 0]), put(ball(0.01, glow('#8dffb8', 2)), [0, 0.06, 0.196])), [CLEAR[0], 0.012, CLEAR[2]]),
@@ -765,7 +754,7 @@ export const FURNISH: Record<Habit, Make[]> = {
     },
   ],
   // 想和室友多亲近：门开多大
-  social: [1.35, 0.92, 0.56, 0].map((open, i) => ({ p, door: n }) => door(p, open, n, i === 3)),
+  social: AJAR.map((open, i) => ({ p, door: n }) => door(p, open, n, i === 3)),
   study: [
     ({ p }) => group(onDesk(laptop(p), 0.14, -0.04), onDesk(books(p, 6), -0.34, 0.02), onDesk(deskLamp(p), 0.52, 0.12)),
     ({ p }) => group(onDesk(laptop(p), 0.14, -0.04), onDesk(books(p, 3), -0.34, 0.02)),
