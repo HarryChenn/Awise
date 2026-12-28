@@ -3,8 +3,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Habit, HABITS, lineCount } from '../engine/habits';
 import { doorNumber } from '../engine/profile';
 import { BOARD, D, EYE, H, PLACE, W } from './frame';
-import { basics, board, FURNISH, pendant, rugArt, shell, WINDOW } from './furnish';
-import { drawn, drop, glow, rng, textures } from './kit';
+import { basics, board, FURNISH, LAMP, pendant, shell, WINDOW } from './furnish';
+import { drawn, drop, rng } from './kit';
 import { PAINTS } from './paints';
 
 /** 画一间房只需要这几样 */
@@ -24,35 +24,38 @@ interface Mood {
   sky: string; skyPower: number;
   /** 从敞开的这一面补进来的柔光 */
   fill: string; fillPower: number;
+  /** 从左前方斜着打进来的主光，给布景切出一道影子 */
+  key: string; keyPower: number;
   bounce: number; env: number;
   lamp: number;
-  top: string; low: string; town: string; lights: number;
+  /** 窗外：天、太阳或月亮、它有多高、楼里亮了多少灯 */
+  air: string; disc: string; high: number; lights: number;
 }
 
 const DAY: Mood = {
-  sun: '#ffdca4', sunPower: 9, sunAt: [-3.9, 7, -4.2], sky: '#d8e8ff', skyPower: 26,
-  fill: '#fff8ee', fillPower: 2.1, bounce: 0.9, env: 0.32, lamp: 0,
-  top: '#7fb6e6', low: '#dcecf5', town: '#9fb4c0', lights: 0,
+  sun: '#ffe2b0', sunPower: 11, sunAt: [-3.9, 7, -4.2], sky: '#eaf2ff', skyPower: 16,
+  fill: '#fffaf2', fillPower: 1.45, key: '#fff0d8', keyPower: 1.7, bounce: 1.25, env: 0.3, lamp: 0,
+  air: '#cfe7f3', disc: '#fff6dc', high: 0.72, lights: 0,
 };
 const MOODS: Mood[] = [
-  { ...DAY, sun: '#ffd08a', sunPower: 9, sunAt: [-4.9, 5.7, -4.7], top: '#8cc3ea', low: '#fbecd2', town: '#a9bcc0' },
+  { ...DAY, sun: '#ffd596', sunAt: [-4.9, 5.7, -4.7], air: '#ffe3b3', disc: '#ff9d57', high: 0.4 },
   DAY,
   {
-    ...DAY, sun: '#ff9448', sunPower: 9, sunAt: [-5.8, 4.6, -4.3], sky: '#ffd2ae', skyPower: 22, fill: '#ffe6d0', fillPower: 1.75,
-    bounce: 0.55, env: 0.2, lamp: 5, top: '#7d86b8', low: '#ffb27a', town: '#6d5b70', lights: 0.35,
+    ...DAY, sun: '#ff9a50', sunPower: 11, sunAt: [-5.8, 4.6, -4.3], sky: '#ffd8ba', skyPower: 12, fill: '#ffeadb', fillPower: 1.3,
+    key: '#ffc391', keyPower: 1.9, bounce: 0.95, env: 0.2, lamp: 2, air: '#ffb184', disc: '#ff5b3a', high: 0.28, lights: 0.4,
   },
   {
-    ...DAY, sun: '#8fa8e0', sunPower: 3, sky: '#6f8bd0', skyPower: 12, fill: '#c9c8e0', fillPower: 0.62,
-    bounce: 0.24, env: 0.1, lamp: 15, top: '#1d2a55', low: '#6a6a9a', town: '#1a2140', lights: 1,
+    ...DAY, sun: '#a9bcf0', sunPower: 3, sky: '#8ea6e6', skyPower: 7, fill: '#d9dcf2', fillPower: 0.6,
+    key: '#b9c4f0', keyPower: 0.45, bounce: 0.5, env: 0.1, lamp: 5.2, air: '#33468a', disc: '#f6ecd2', high: 0.6, lights: 1,
   },
   {
-    ...DAY, sun: '#90a8e8', sunPower: 3, sky: '#4a63ad', skyPower: 7, fill: '#aab2d8', fillPower: 0.36,
-    bounce: 0.15, env: 0.07, lamp: 14, top: '#070b1f', low: '#1d2850', town: '#0a0f22', lights: 1,
+    ...DAY, sun: '#a9bcf0', sunPower: 3, sky: '#6a80cc', skyPower: 5, fill: '#c6cdf0', fillPower: 0.5,
+    key: '#a4b2ea', keyPower: 0.35, bounce: 0.42, env: 0.1, lamp: 5.6, air: '#141d45', disc: '#f6ecd2', high: 0.78, lights: 1,
   },
 ];
 
-const HEX = ['sun', 'sky', 'fill', 'top', 'low', 'town'] as const;
-const NUM = ['sunPower', 'skyPower', 'fillPower', 'bounce', 'env', 'lamp', 'lights'] as const;
+const HEX = ['sun', 'sky', 'fill', 'key', 'air', 'disc'] as const;
+const NUM = ['sunPower', 'skyPower', 'fillPower', 'keyPower', 'bounce', 'env', 'lamp', 'high', 'lights'] as const;
 type Live = Record<(typeof HEX)[number], THREE.Color> & Record<(typeof NUM)[number], number> & { sunAt: THREE.Vector3 };
 
 const live = (m: Mood): Live =>
@@ -70,29 +73,29 @@ function blend(out: Live, a: Live, b: Live, t: number) {
 
 /* ---------- 窗外 ---------- */
 
-/** 红 = 楼的轮廓，绿 = 亮着的窗，蓝 = 星星 */
+/** 剪纸一样的几栋楼。红 = 楼的轮廓，绿 = 亮着的窗，蓝 = 星星 */
 const townArt = () =>
   drawn(
     1024,
-    512,
+    1024,
     (c) => {
       const r = rng(11);
       c.fillStyle = '#000';
-      c.fillRect(0, 0, 1024, 512);
+      c.fillRect(0, 0, 1024, 1024);
       c.fillStyle = '#00f';
-      for (let i = 0; i < 70; i++) c.fillRect(r() * 1024, r() * 260, 2, 2);
-      for (let x = 0; x < 1024; ) {
-        const w = 46 + r() * 70;
-        const h = 120 + r() * 130;
+      for (let i = 0; i < 26; i++) {
+        c.beginPath();
+        c.arc(r() * 1024, r() * 560, 4, 0, 7);
+        c.fill();
+      }
+      for (const [x, w, h, round] of [[40, 170, 330, 1], [230, 130, 210, 0], [380, 190, 400, 0], [590, 150, 260, 1], [760, 210, 350, 0]]) {
         c.fillStyle = '#f00';
-        c.fillRect(x, 512 - h, w, h);
-        for (let y = 512 - h + 14; y < 500; y += 18)
-          for (let k = x + 9; k < x + w - 10; k += 14)
-            if (r() < 0.32) {
-              c.fillStyle = '#ff0';
-              c.fillRect(k, y, 6, 9);
-            }
-        x += w + r() * 14;
+        c.beginPath();
+        if (round) c.arc(x + w / 2, 1024 - h, w / 2, Math.PI, 0);
+        c.rect(x, 1024 - h, w, h);
+        c.fill();
+        c.fillStyle = '#ff0';
+        for (let y = 1024 - h + 34; y < 1000; y += 62) for (let k = x + 26; k < x + w - 30; k += 46) if (r() < 0.45) c.fillRect(k, y, 20, 32);
       }
     },
     false,
@@ -100,11 +103,15 @@ const townArt = () =>
 
 const outside = () =>
   new THREE.ShaderMaterial({
-    uniforms: { map: { value: townArt() }, top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, town: { value: new THREE.Color() }, lights: { value: 0 } },
+    uniforms: {
+      map: { value: townArt() }, air: { value: new THREE.Color() }, disc: { value: new THREE.Color() }, town: { value: new THREE.Color() },
+      high: { value: 0.6 }, lights: { value: 0 },
+    },
     vertexShader: 'varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 p;uniform sampler2D map;uniform vec3 top,low,town;uniform float lights;
-      void main(){vec3 m=texture2D(map,p).rgb;vec3 s=mix(low,top,smoothstep(.3,.95,p.y))+m.b*lights*.9;
-      vec3 c=mix(s,town,m.r);gl_FragColor=vec4(c+m.g*lights*vec3(1.5,1.,.5),1.);}`,
+    fragmentShader: `varying vec2 p;uniform sampler2D map;uniform vec3 air,disc,town;uniform float high,lights;
+      void main(){vec3 m=texture2D(map,p).rgb;float d=distance(p,vec2(.6,high));
+      vec3 c=mix(air,disc,max(1.-smoothstep(.125,.128,d),m.b*step(.9,lights)*step(.16,d)));
+      c=mix(c,town,m.r);gl_FragColor=vec4(mix(c,vec3(1.,.84,.5),m.g*lights),1.);}`,
   });
 
 /* ---------- 累积：灯每一帧挪一点，几十帧平均下来，影子就是软的 ---------- */
@@ -139,16 +146,17 @@ export class Stage {
   private gl: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera();
-  private wall = new THREE.MeshStandardMaterial({ roughness: 0.92, shadowSide: THREE.DoubleSide });
-  private bed = new THREE.MeshStandardMaterial({ roughness: 1 });
-  private rug = new THREE.MeshStandardMaterial({ roughness: 1 });
-  private shade = glow('#ffd9a3', 0);
+  /** 房子和大件家具。换了墙漆、换了人就整个重做 */
+  private house = new THREE.Group();
+  private shade = new THREE.MeshStandardMaterial();
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.DirectionalLight();
+  private key = new THREE.DirectionalLight();
   private sky = new THREE.SpotLight('#fff', 1, 0, 1.25, 1, 2);
   private bounce = new THREE.HemisphereLight('#fff', '#c79a68');
-  private lamp = new THREE.PointLight('#ffc27d', 0, 0, 2);
+  private lamp = new THREE.PointLight('#fff', 0, 0, 1);
   private view = outside();
+  private town = new THREE.Color();
   private slots = new Map<Habit | 'board', Slot>();
   private swing = { from: 0, to: 0, start: -1 };
   private look: Look | null = null;
@@ -200,13 +208,6 @@ export class Stage {
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     pm.dispose();
 
-    this.wall.bumpMap = textures().plaster;
-    this.wall.bumpScale = 0.25;
-    this.bed.bumpMap = textures().cloth;
-    this.bed.bumpScale = 1.4;
-    this.rug.bumpMap = textures().cloth;
-    this.rug.bumpScale = 1.2;
-
     const ortho = (l: THREE.DirectionalLight, reach: number) => {
       l.castShadow = true;
       l.shadow.mapSize.set(1024, 1024);
@@ -218,6 +219,7 @@ export class Stage {
     };
     ortho(this.sun, 3.9);
     ortho(this.fill, 3.5);
+    ortho(this.key, 3.5);
     this.sky.castShadow = true;
     this.sky.shadow.mapSize.set(512, 512);
     this.sky.shadow.normalBias = 0.03;
@@ -225,12 +227,12 @@ export class Stage {
     this.lamp.castShadow = true;
     this.lamp.shadow.mapSize.set(512, 512);
     this.lamp.shadow.normalBias = 0.03;
-    this.lamp.shadow.camera.near = 0.24;
+    this.lamp.shadow.camera.near = 0.3;
     this.scene.add(this.sky, this.sky.target, this.lamp, this.bounce);
 
-    const town = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.2), this.view);
-    town.position.set((WINDOW[0] + WINDOW[1]) / 2, 2.0, -D / 2 - 2.2);
-    this.scene.add(town, shell(this.wall), basics(this.bed, this.rug), pendant(this.shade));
+    const town = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), this.view);
+    town.position.set((WINDOW[0] + WINDOW[1]) / 2 - 0.12, 2.02, -D / 2 - 1.0);
+    this.scene.add(town, this.house);
   }
 
   /** 画面就是盒子的敞口：视锥的四边正好卡在敞口的四边上 */
@@ -260,18 +262,24 @@ export class Stage {
     const t = performance.now();
     const first = !this.look;
     const move = animate && !first;
-    const { wall, bed } = PAINTS[look.paint];
-    this.wall.color.set(wall);
-    this.bed.color.set(bed);
-    this.bounce.color.set(wall).lerp(new THREE.Color('#fff'), 0.55);
+    const p = PAINTS[look.paint];
+    this.bounce.color.set(p.wall).lerp(new THREE.Color('#fff'), 0.5);
+    this.bounce.groundColor.set(p.wall).lerp(new THREE.Color('#fff'), 0.45).multiplyScalar(1.45);
+    // 灯光往墙的浅色上靠，不然暖灯照蓝墙是灰的
+    this.lamp.color.set('#ffd7a3').lerp(new THREE.Color(p.soft), 0.5);
+    this.town.set(p.deep);
 
     const number = doorNumber(look.id);
     const seed = [...look.id].reduce((s, c) => s + c.charCodeAt(0), 0);
-    const other = this.look?.id !== look.id;
+    // 东西的颜色都跟着墙走，换了墙漆也得全部重做
+    const other = this.look?.id !== look.id || this.look.paint !== look.paint;
     if (other) {
-      this.rug.map?.dispose();
-      this.rug.map = rugArt(seed);
-      this.rug.needsUpdate = true;
+      this.shade.dispose();
+      this.shade = new THREE.MeshStandardMaterial({ color: p.pale, emissive: '#ffdca8', roughness: 0.6 });
+      this.scene.remove(this.house);
+      drop(this.house);
+      this.house = new THREE.Group().add(shell(p), basics(p, seed), pendant(p, this.shade));
+      this.scene.add(this.house);
     }
     const red = lineCount(look);
     const pinned = this.slots.get('board');
@@ -281,15 +289,14 @@ export class Stage {
         drop(pinned.root);
       }
       const root = new THREE.Group();
-      const pop = new THREE.Group().add(board(red, seed));
+      const pop = new THREE.Group().add(board(p, red, seed));
       this.scene.add(root.add(pop));
       this.slots.set('board', { answer: red, root, pop, start: move && !other ? t : -1 });
     }
     HABITS.forEach((h, i) => {
       const answer = look.answers[i];
       const old = this.slots.get(h);
-      // 门上有号码、猫有毛色，换了人也要重做
-      if (old && old.answer === answer && !(other && (h === 'social' || h === 'pets'))) return;
+      if (old && old.answer === answer && !other) return;
       if (old) {
         this.scene.remove(old.root);
         drop(old.root);
@@ -299,13 +306,13 @@ export class Stage {
       const make = FURNISH[h][answer] as (typeof FURNISH)[Habit][number] | undefined;
       if (h === 'social') {
         // 还没答时门关着
-        const leaf = (make ?? FURNISH.social[2])({ door: number, coat: seed });
+        const leaf = (make ?? FURNISH.social[2])({ p, door: number, coat: seed });
         const to = make ? leaf.rotation.y : 0;
         this.swing = { from: move && !other ? this.angle(t) : to, to, start: move ? t : -1e9 };
         leaf.name = 'door';
         root.add(leaf);
       } else if (make) {
-        const thing = make({ door: number, coat: seed });
+        const thing = make({ p, door: number, coat: seed });
         const still = thing.children.find((c) => c.userData.still);
         if (still) root.add(still);
         // 外面套一层再弹：东西自己的位置不能动
@@ -313,7 +320,7 @@ export class Stage {
         root.add(pop);
       }
       this.scene.add(root);
-      this.slots.set(h, { answer, root, pop, start: move ? t : -1 });
+      this.slots.set(h, { answer, root, pop, start: move && !other ? t : -1 });
     });
 
     const mood = MOODS[look.answers[0]] ?? DAY;
@@ -380,15 +387,20 @@ export class Stage {
 
     this.lamp.intensity = m.lamp;
     this.lamp.castShadow = m.lamp > 0.05;
-    this.lamp.position.set(0.25 + (p - 0.5) * 0.32, 2.88 + (q - 0.5) * 0.26, 0.1 + (u - 0.5) * 0.32);
-    this.shade.emissiveIntensity = 0.62 + m.lamp * 0.12;
+    this.lamp.position.set(LAMP[0] + (p - 0.5) * 0.4, LAMP[1] - 0.42 + (q - 0.5) * 0.3, LAMP[2] + (u - 0.5) * 0.4);
+    this.shade.emissiveIntensity = 0.16 + m.lamp * 0.14;
     this.bounce.intensity = m.bounce;
     this.scene.environmentIntensity = m.env;
 
+    this.key.color.copy(m.key);
+    this.key.intensity = m.keyPower;
+    this.key.position.copy(this.key.target.position).add(new THREE.Vector3(-3.1 + (u - 0.5) * 0.7, 2.5 + (v - 0.5) * 0.7, 7.2));
+
     const s = this.view.uniforms;
-    s.top.value.copy(m.top);
-    s.low.value.copy(m.low);
-    s.town.value.copy(m.town);
+    s.air.value.copy(m.air);
+    s.disc.value.copy(m.disc);
+    s.town.value.copy(this.town).lerp(m.air, 0.35);
+    s.high.value = m.high;
     s.lights.value = m.lights;
   }
 
