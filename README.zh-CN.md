@@ -1,4 +1,9 @@
-# Awise 找室友
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg" />
+    <img src="docs/logo.svg" alt="Awise 找室友" height="72" />
+  </picture>
+</h1>
 
 [English](README.md) · **中文**
 
@@ -74,7 +79,7 @@ src/ui/        React 页面
 src/styles.css 全站样式，开头写着风格约定
 src/i18n/      中英文案（en 是键的基准，zh 由类型约束补齐）
 src/fonts/     字体小文件，由 tools/font.py 生成；文案添了新字就重跑一次
-tools/         生成示例封面（npm run covers）、分享图（npm run share）和字体
+tools/         生成图标（npm run logo）、示例封面（npm run covers）、分享图（npm run share）和字体
 legacy-ios/    2022 年的 SwiftUI 代码
 ```
 
