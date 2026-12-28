@@ -1,0 +1,172 @@
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { HABITS, optionCount } from '../src/engine/habits';
+import { encode } from '../src/engine/link';
+import { blank, PAINT_COUNT, Profile } from '../src/engine/profile';
+import { en, Key, zh } from '../src/i18n/dict';
+import { I18nProvider, translate } from '../src/i18n';
+import { D, H, PLACE, project, W } from '../src/room/frame';
+import { PAINTS } from '../src/room/paints';
+import { parseRoute } from '../src/route';
+
+// 纯 node 环境（无 jsdom）：补上组件一渲染就要用的那几样，effect 在 SSR 下不执行
+const box = new Map<string, string>();
+Object.assign(globalThis, {
+  localStorage: { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v), removeItem: (k: string) => void box.delete(k) },
+  matchMedia: () => ({ matches: false }),
+  location: { hash: '', href: 'https://x.github.io/Awise/' },
+});
+
+const ann = (over: Partial<Profile> = {}): Profile => ({ ...blank(), name: 'Ann', answers: HABITS.map(() => 1), ...over });
+
+/** 存好数据再载入一遍，等于重新打开网页 */
+async function page(lang: 'en' | 'zh', me: Partial<Profile> | null, people: Profile[], make: () => Promise<ReactNode>) {
+  box.clear();
+  box.set('awise-lang', lang);
+  if (me) box.set('awise-me', JSON.stringify(me));
+  if (people.length) box.set('awise-people', JSON.stringify(people.map(encode)));
+  vi.resetModules();
+  const node = await make();
+  const { I18nProvider: Fresh } = await import('../src/i18n');
+  return renderToStaticMarkup(<Fresh>{node}</Fresh>).replace(/<button class="ic lang"[\s\S]*?<\/button>/g, '');
+}
+afterEach(() => vi.resetModules());
+
+describe('文案', () => {
+  it('中英文键一致，除了英文副标题都不空，占位符也一致', () => {
+    const slots = (s: string) => (s.match(/\{(\w+)\}/g) ?? []).sort();
+    expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort());
+    for (const k of Object.keys(en) as Key[]) {
+      if (k !== 'home.sub') expect(en[k].length, k).toBeGreaterThan(0);
+      expect(zh[k].length, k).toBeGreaterThan(0);
+      expect(slots(zh[k]), k).toEqual(slots(en[k]));
+      expect(/[一-鿿]/.test(en[k]), k).toBe(false);
+    }
+  });
+
+  it('每道题、每个选项、每条建议都有字，也没有多出来的', () => {
+    const want = HABITS.flatMap((h) => [`h.${h}`, `q.${h}`, `tip.${h}`, ...Array.from({ length: optionCount(h) }, (_, i) => `q.${h}.${i}`)]);
+    expect(Object.keys(en).filter((k) => /^(h|q|tip)\./.test(k)).sort()).toEqual(want.sort());
+    expect(translate('zh', 'set.step', { n: 3 })).toBe('第 3 题，共 12 题');
+  });
+});
+
+describe('房间', () => {
+  it('墙漆个数对得上；每件事摆的地方都在画面里', () => {
+    expect(PAINTS).toHaveLength(PAINT_COUNT);
+    for (const h of HABITS) {
+      const { left, top } = project(PLACE[h]);
+      expect(left, h).toBeGreaterThan(2);
+      expect(left, h).toBeLessThan(98);
+      expect(top, h).toBeGreaterThan(2);
+      expect(top, h).toBeLessThan(98);
+    }
+    // 敞口的四角就是画面的四角
+    const [a, b] = [project([-W / 2, 0, D / 2]), project([W / 2, H, D / 2])];
+    expect([a.left, a.top, b.left, b.top].map((n) => Math.round(n * 1e6) / 1e6 + 0)).toEqual([0, 100, 100, 0]);
+  });
+});
+
+describe('地址', () => {
+  it('认得每一页，乱写的回首页', () => {
+    expect(parseRoute('')).toEqual({ at: 'home' });
+    expect(parseRoute('#/set/3')).toEqual({ at: 'set', step: 3 });
+    expect(parseRoute('#/edit/99')).toEqual({ at: 'edit', step: 13 });
+    expect(parseRoute('#/set/abc')).toEqual({ at: 'set', step: 0 });
+    expect(parseRoute('#/with/smp01')).toEqual({ at: 'with', id: 'smp01' });
+    expect(parseRoute('#r=1abc')).toEqual({ at: 'open', code: '1abc' });
+    expect(parseRoute('#/nope')).toEqual({ at: 'home' });
+  });
+});
+
+describe('整页渲染', () => {
+  const clean = (out: string, lang: string) => {
+    expect(out).not.toMatch(/\{\w+\}/);
+    expect(out).not.toMatch(/>(home|set|room|people|with|tip|q|h|f|v)\.[a-z]/);
+    if (lang === 'en') expect(out).not.toMatch(/[一-鿿]/);
+  };
+
+  for (const lang of ['en', 'zh'] as const) {
+    it(`首页、布置的十四步、我的房间、别人的房间 ${lang}`, async () => {
+      const home = await page(lang, null, [], async () => { const { Home } = await import('../src/ui/Home'); return <Home />; });
+      expect(home).toContain('#/set/0');
+      clean(home, lang);
+      for (let step = 0; step <= 13; step++) {
+        const out = await page(lang, ann(), [], async () => { const { Setup } = await import('../src/ui/Setup'); return <Setup step={step} edit={false} />; });
+        clean(out, lang);
+        if (step > 0 && step < 13) expect(out.split('type="radio"').length - 1).toBe(optionCount(HABITS[step - 1]));
+      }
+      const mine = await page(lang, ann({ budget: 900, area: 'x' }), [], async () => { const { MyRoom } = await import('../src/ui/MyRoom'); return <MyRoom />; });
+      expect(mine).toContain('$900');
+      clean(mine, lang);
+      const people = await page(lang, ann(), [ann({ id: 'bbbbb', name: 'Bob' })], async () => { const { People } = await import('../src/ui/People'); return <People />; });
+      expect(people).toContain('Bob');
+      expect(people.split('%</b>').length - 1).toBe(9);
+      clean(people, lang);
+    });
+  }
+
+  it('没答的题不能往下走；布置到一半回来接着答', async () => {
+    const me = ann({ answers: HABITS.map((_, i) => (i < 4 ? 1 : -1)) });
+    const step = await page('en', me, [], async () => { const { Setup } = await import('../src/ui/Setup'); return <Setup step={5} edit={false} />; });
+    expect(step).toMatch(/<button class="start" disabled="">/);
+    const home = await page('en', me, [], async () => { const { Home } = await import('../src/ui/Home'); return <Home />; });
+    expect(home).toContain('#/set/5');
+    expect(home).toContain('Keep Furnishing');
+  });
+
+  it('碰到底线：写明是谁的，两间房同一处标号码，附一条建议', async () => {
+    const me = ann({ answers: HABITS.map((h) => (h === 'smoke' ? 3 : 1)), weights: HABITS.map((h) => (h === 'smoke' ? 2 : 1)) });
+    const bob = ann({ id: 'bbbbb', name: 'Bob', contact: 'bob@x', answers: HABITS.map((h) => (h === 'smoke' ? 0 : 1)) });
+    const out = await page('en', me, [bob], async () => { const { With } = await import('../src/ui/With'); return <With id="bbbbb" />; });
+    expect(out).toContain('Your dealbreaker');
+    expect(out).toContain('data-clash="true"');
+    expect(out).toContain('balcony or street');
+    expect(out).toContain('bob@x');
+    expect(out.split('class="pin"').length - 1).toBe(3);
+    clean(out, 'en');
+  });
+
+  it('自己还没布置就打开别人的：先看对方的答案，不算分', async () => {
+    const out = await page('zh', null, [ann({ id: 'bbbbb', name: '小王' })], async () => { const { With } = await import('../src/ui/With'); return <With id="bbbbb" />; });
+    expect(out).toContain('小王的房间');
+    expect(out).toContain('这就是我自己的房间');
+    expect(out).not.toContain('class="score"');
+    const none = await page('zh', null, [], async () => { const { With } = await import('../src/ui/With'); return <With id="zzzzz" />; });
+    expect(none).toContain('请对方再发一次链接');
+  });
+
+  it('存的数据坏了也打得开', async () => {
+    for (const bad of ['{', '[]', '{"id":"??"}', '{"id":"aaaaa","name":"A","answers":[99,"x"],"weights":null}']) {
+      box.clear();
+      box.set('awise-me', bad);
+      box.set('awise-people', bad);
+      vi.resetModules();
+      const { get } = await import('../src/store');
+      expect(get().me.answers).toHaveLength(12);
+      expect(get().me.answers.every((a) => a === -1)).toBe(true);
+      expect(get().people).toEqual([]);
+    }
+  });
+});
+
+it('另一个标签页收到的房间不会被这一页盖掉；冒充示例编号的不收', async () => {
+  box.clear();
+  vi.resetModules();
+  const heard: ((e: { key: string | null }) => void)[] = [];
+  vi.stubGlobal('addEventListener', (_: string, f: (typeof heard)[0]) => heard.push(f));
+  const store = await import('../src/store');
+  const bob = ann({ id: 'bobbb', name: 'Bob' });
+  box.set('awise-people', JSON.stringify([encode(bob)]));
+  heard.forEach((f) => f({ key: 'awise-people' }));
+  store.editMe({ name: 'Me' });
+  expect(JSON.parse(box.get('awise-people')!)).toEqual([encode(bob)]);
+  store.addPerson(ann({ id: 'smp01' }));
+  expect(store.get().people.map((p) => p.id)).toEqual(['bobbb']);
+  vi.unstubAllGlobals();
+});
+
+it('I18nProvider 能包住东西', () => {
+  expect(renderToStaticMarkup(<I18nProvider><b>x</b></I18nProvider>)).toBe('<b>x</b>');
+});
