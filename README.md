@@ -1,4 +1,9 @@
-# Awise
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg" />
+    <img src="docs/logo.svg" alt="Awise" height="72" />
+  </picture>
+</h1>
 
 **English** · [中文](README.zh-CN.md)
 
@@ -74,7 +79,7 @@ src/ui/        React pages
 src/styles.css All styles; the visual rules are written at the top
 src/i18n/      English and Chinese copy (en is the source of keys, zh is type-checked against it)
 src/fonts/     Subset fonts from tools/font.py; rerun it when the copy gains new characters
-tools/         Sample covers (npm run covers), share image (npm run share) and fonts
+tools/         Icons (npm run logo), sample covers (npm run covers), share image (npm run share), fonts
 legacy-ios/    The 2022 SwiftUI code
 ```
 
