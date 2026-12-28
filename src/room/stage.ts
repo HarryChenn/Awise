@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Habit, HABITS } from '../engine/habits';
+import { Habit, HABITS, lineCount } from '../engine/habits';
 import { doorNumber } from '../engine/profile';
-import { D, EYE, H, PLACE, W } from './frame';
-import { basics, FURNISH, pendant, shell, WINDOW } from './furnish';
+import { BOARD, D, EYE, H, PLACE, W } from './frame';
+import { basics, board, FURNISH, pendant, rugArt, shell, WINDOW } from './furnish';
 import { drawn, drop, glow, rng, textures } from './kit';
 import { PAINTS } from './paints';
 
@@ -12,6 +12,7 @@ export interface Look {
   id: string;
   paint: number;
   answers: number[];
+  weights: number[];
 }
 
 /* ---------- 天色：跟着「几点睡」走，越晚窗外越黑、灯越亮 ---------- */
@@ -29,15 +30,15 @@ interface Mood {
 }
 
 const DAY: Mood = {
-  sun: '#fff1d8', sunPower: 42, sunAt: [-2.7, 7, -5.2], sky: '#d8e8ff', skyPower: 26,
-  fill: '#fff8ee', fillPower: 2.35, bounce: 1, env: 0.34, lamp: 0,
+  sun: '#ffdca4', sunPower: 9, sunAt: [-3.9, 7, -4.2], sky: '#d8e8ff', skyPower: 26,
+  fill: '#fff8ee', fillPower: 2.1, bounce: 0.9, env: 0.32, lamp: 0,
   top: '#7fb6e6', low: '#dcecf5', town: '#9fb4c0', lights: 0,
 };
 const MOODS: Mood[] = [
-  { ...DAY, sun: '#ffe3b4', sunPower: 42, sunAt: [-3, 5.7, -5.3], top: '#8cc3ea', low: '#fbecd2', town: '#a9bcc0' },
+  { ...DAY, sun: '#ffd08a', sunPower: 9, sunAt: [-4.9, 5.7, -4.7], top: '#8cc3ea', low: '#fbecd2', town: '#a9bcc0' },
   DAY,
   {
-    ...DAY, sun: '#ffa050', sunPower: 26, sunAt: [-2.5, 4.9, -5.4], sky: '#ffd2ae', skyPower: 22, fill: '#ffe6d0', fillPower: 1.75,
+    ...DAY, sun: '#ff9448', sunPower: 9, sunAt: [-5.8, 4.6, -4.3], sky: '#ffd2ae', skyPower: 22, fill: '#ffe6d0', fillPower: 1.75,
     bounce: 0.55, env: 0.2, lamp: 5, top: '#7d86b8', low: '#ffb27a', town: '#6d5b70', lights: 0.35,
   },
   {
@@ -140,6 +141,7 @@ export class Stage {
   private cam = new THREE.PerspectiveCamera();
   private wall = new THREE.MeshStandardMaterial({ roughness: 0.92, shadowSide: THREE.DoubleSide });
   private bed = new THREE.MeshStandardMaterial({ roughness: 1 });
+  private rug = new THREE.MeshStandardMaterial({ roughness: 1 });
   private shade = glow('#ffd9a3', 0);
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.DirectionalLight();
@@ -147,7 +149,7 @@ export class Stage {
   private bounce = new THREE.HemisphereLight('#fff', '#c79a68');
   private lamp = new THREE.PointLight('#ffc27d', 0, 0, 2);
   private view = outside();
-  private slots = new Map<Habit, Slot>();
+  private slots = new Map<Habit | 'board', Slot>();
   private swing = { from: 0, to: 0, start: -1 };
   private look: Look | null = null;
 
@@ -202,6 +204,8 @@ export class Stage {
     this.wall.bumpScale = 0.25;
     this.bed.bumpMap = textures().cloth;
     this.bed.bumpScale = 1.4;
+    this.rug.bumpMap = textures().cloth;
+    this.rug.bumpScale = 1.2;
 
     const ortho = (l: THREE.DirectionalLight, reach: number) => {
       l.castShadow = true;
@@ -226,7 +230,7 @@ export class Stage {
 
     const town = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.2), this.view);
     town.position.set((WINDOW[0] + WINDOW[1]) / 2, 2.0, -D / 2 - 2.2);
-    this.scene.add(town, shell(this.wall), basics(this.bed), pendant(this.shade));
+    this.scene.add(town, shell(this.wall), basics(this.bed, this.rug), pendant(this.shade));
   }
 
   /** 画面就是盒子的敞口：视锥的四边正好卡在敞口的四边上 */
@@ -264,6 +268,23 @@ export class Stage {
     const number = doorNumber(look.id);
     const seed = [...look.id].reduce((s, c) => s + c.charCodeAt(0), 0);
     const other = this.look?.id !== look.id;
+    if (other) {
+      this.rug.map?.dispose();
+      this.rug.map = rugArt(seed);
+      this.rug.needsUpdate = true;
+    }
+    const red = lineCount(look);
+    const pinned = this.slots.get('board');
+    if (other || pinned?.answer !== red) {
+      if (pinned) {
+        this.scene.remove(pinned.root);
+        drop(pinned.root);
+      }
+      const root = new THREE.Group();
+      const pop = new THREE.Group().add(board(red, seed));
+      this.scene.add(root.add(pop));
+      this.slots.set('board', { answer: red, root, pop, start: move && !other ? t : -1 });
+    }
     HABITS.forEach((h, i) => {
       const answer = look.answers[i];
       const old = this.slots.get(h);
@@ -299,7 +320,7 @@ export class Stage {
     blend(this.from, this.now, this.now, 1);
     this.to = live(mood);
     this.moodStart = move ? t : -1;
-    this.look = { ...look, answers: [...look.answers] };
+    this.look = { ...look };
     this.wake();
   }
 
@@ -319,7 +340,7 @@ export class Stage {
       } else if (s.pop) {
         const k = s.start < 0 ? 1 : Math.min(1, (t - s.start) / POP_MS);
         const size = k >= 1 ? 1 : 0.72 + 0.28 * spring(k);
-        const [x, y, z] = PLACE[h];
+        const [x, y, z] = h === 'board' ? BOARD : PLACE[h];
         s.pop.scale.setScalar(size);
         s.pop.position.set(x * (1 - size), y * (1 - size) + (k >= 1 ? 0 : (1 - easeOut(k)) * 0.22), z * (1 - size));
         s.pop.visible = k > 0;

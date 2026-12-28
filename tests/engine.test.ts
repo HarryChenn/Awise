@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FIT, HABITS, optionCount } from '../src/engine/habits';
-import { CLASH_CAP, facts, match, verdict } from '../src/engine/match';
+import { FINAL, FIT, Habit, HABITS, lineCount, optionCount } from '../src/engine/habits';
+import { house, houses } from '../src/engine/house';
+import { CLASH_CAP, could, facts, match, plan, verdict } from '../src/engine/match';
 import { blank, dateToDays, daysToDate, doorNumber, isDone, Profile } from '../src/engine/profile';
-import { decode, encode, findRoom, linkOf } from '../src/engine/link';
+import { decode, encode, findRoom, findRooms, linkOf } from '../src/engine/link';
 import { isSample, samples } from '../src/engine/samples';
 
 const person = (over: Partial<Profile> = {}): Profile => ({
@@ -18,18 +19,29 @@ const set = (p: Profile, field: 'answers' | 'weights', edits: Partial<Record<(ty
 });
 
 describe('合得来的表', () => {
-  it('对称，都在 0 到 1 之间', () => {
+  it('都在 0 到 1 之间；越往一边差越远，越难受', () => {
     for (const h of HABITS) {
       const t = FIT[h];
       for (let a = 0; a < t.length; a++) {
         expect(t[a]).toHaveLength(t.length);
         for (let b = 0; b < t.length; b++) {
-          expect(t[a][b], `${h} ${a}-${b}`).toBe(t[b][a]);
           expect(t[a][b]).toBeGreaterThanOrEqual(0);
           expect(t[a][b]).toBeLessThanOrEqual(1);
         }
+        // 音乐、动物、烟、酒不是一把尺子上的刻度，不按这条
+        if (['music', 'pets', 'smoke', 'drink'].includes(h)) continue;
+        expect(t[a][a], h).toBe(1);
+        for (let b = a + 1; b < t.length; b++) expect(t[a][b], `${h} ${a}-${b}`).toBeLessThanOrEqual(t[a][b - 1]);
+        for (let b = a - 1; b >= 0; b--) expect(t[a][b], `${h} ${a}-${b}`).toBeLessThanOrEqual(t[a][b + 1]);
       }
     }
+  });
+
+  it('谁更难受分得清：爱干净的、睡得早的、怕吵的', () => {
+    expect(FIT.clean[0][3]).toBeLessThan(FIT.clean[3][0]);
+    expect(FIT.sleep[0][3]).toBeLessThan(FIT.sleep[3][0]);
+    expect(FIT.music[0][3]).toBeLessThan(FIT.music[3][0]);
+    expect(FIT.smoke[3][0]).toBeLessThan(FIT.smoke[0][3]);
   });
 
   it('两个都不抽烟的人，再怎么讨厌烟也合得来；碰上抽烟的才算冲突', () => {
@@ -74,6 +86,82 @@ describe('配对', () => {
     expect(match(them, me).rows[0].clash).toEqual(['them']);
   });
 
+  it('话说死的答案本来就是底线，不标也算，标成随便也算', () => {
+    for (const [h, a] of Object.entries(FINAL) as [Habit, number][])
+      for (const w of [0, 1, 2]) {
+        const me = set(set(person(), 'answers', { [h]: a }), 'weights', { [h]: w });
+        const m = match(me, set(person(), 'answers', { [h]: 0 }));
+        expect(verdict(m), h).toBe('clash');
+        expect(m.rows[0]).toMatchObject({ habit: h, clash: ['me'] });
+        expect(lineCount(me)).toBe(1);
+      }
+  });
+
+  it('底线分方向：不打扫的人标了底线，碰上爱干净的不算碰到', () => {
+    const lazy = set(set(person(), 'answers', { clean: 3 }), 'weights', { clean: 2 });
+    const tidy = set(person(), 'answers', { clean: 0 });
+    expect(match(lazy, tidy).clashes).toEqual([]);
+    const strict = set(tidy, 'weights', { clean: 2 });
+    expect(match(strict, set(person(), 'answers', { clean: 3 })).clashes).toHaveLength(1);
+  });
+
+  it('一件大事不会被别的都合得来盖过去', () => {
+    const tidy = set(person(), 'answers', { clean: 0 });
+    const messy = set(person(), 'answers', { clean: 3 });
+    expect(verdict(match(tidy, messy))).toBe('good');
+    // 九件小事各差一档，还是比它好住
+    const near = set(person(), 'answers', { sleep: 0, wake: 0, clean: 0, cook: 0, guests: 0, share: 0, social: 0, study: 0 });
+    expect(match(near, person()).score).toBeGreaterThan(match(tidy, messy).score);
+  });
+
+  it('多碰一条底线，分数更低', () => {
+    const me = set(person(), 'answers', { smoke: 3, pets: 3, drink: 3 });
+    const by = (e: Partial<Record<Habit, number>>) => match(me, set(person({ answers: HABITS.map(() => 1) }), 'answers', e)).score;
+    expect(by({ smoke: 0 })).toBeGreaterThan(by({ smoke: 0, pets: 0 }));
+    expect(by({ smoke: 0, pets: 0 })).toBeGreaterThan(by({ smoke: 0, pets: 0, drink: 0 }));
+  });
+
+  it('作息差得一样，晚睡的吵不吵、住几间房，结果不同，也说得出为什么', () => {
+    const early = set(person(), 'answers', { sleep: 0 });
+    const late = (music: number, room = 0) => person({ room, answers: set(person(), 'answers', { sleep: 3, music }).answers });
+    const sleep = (me: Profile, them: Profile) => match(me, them).rows.find((r) => r.habit === 'sleep')!;
+    expect(sleep(early, late(3)).why).toEqual(['loud']);
+    expect(sleep(early, late(1)).why).toEqual(['quiet']);
+    expect(sleep(early, late(1)).mine).toBeGreaterThan(sleep(early, late(3)).mine);
+    const share = { ...early, room: 2 };
+    expect(sleep(share, late(2, 3)).why).toEqual(['together']);
+    expect(sleep({ ...early, room: 3 }, late(2, 1)).why).toEqual(['apart']);
+    expect(sleep(share, late(2, 3)).mine).toBeLessThan(sleep({ ...early, room: 3 }, late(2, 1)).mine);
+    expect(sleep({ ...early, room: 3 }, late(2, 3)).why).toEqual([]);
+  });
+
+  it('每件事扣的分加起来，就是少掉的分', () => {
+    for (const p of samples('zh'))
+      for (const q of samples('zh')) {
+        const m = match(p, q);
+        if (m.clashes.length || m.blocked) continue;
+        const sum = m.rows.reduce((n, r) => n + r.cost, 0);
+        expect(Math.abs(sum - (100 - m.score)), `${p.name} ${q.name}`).toBeLessThanOrEqual(4);
+      }
+  });
+
+  it('谈妥了只会更高；只谈一件也算数', () => {
+    const me = set(person(), 'answers', { clean: 0, guests: 0 });
+    const them = set(person(), 'answers', { clean: 3, guests: 3 });
+    const m = match(me, them);
+    const one = match(me, them, (h) => h === 'clean').score;
+    expect(one).toBeGreaterThan(m.score);
+    expect(could(me, them, m)).toBeGreaterThan(one);
+  });
+
+  it('只和同性别住，对方不是：和碰到底线一样封顶', () => {
+    const m = match(person({ sameGender: true, gender: 1 }), person({ gender: 2 }));
+    expect(m).toMatchObject({ blocked: true, clashes: [] });
+    expect(m.score).toBeLessThanOrEqual(CLASH_CAP);
+    expect(verdict(m)).toBe('block');
+    expect(match(person({ sameGender: true, gender: 1 }), person()).blocked).toBe(false);
+  });
+
   it('每件事标成底线都真的碰得到，碰到的也一定列进要谈的', () => {
     HABITS.forEach((h, i) => {
       const hits = FIT[h].flatMap((row, a) =>
@@ -107,7 +195,48 @@ describe('配对', () => {
   });
 });
 
+describe('几个人一起住', () => {
+  const [me, ...pool] = samples('zh');
+  it('最难的一对排最前，也把总分往下拉', () => {
+    const h = house([me, ...pool.slice(0, 3)]);
+    const scores = h.pairs.map((p) => p.m.score);
+    expect(scores).toEqual([...scores].sort((a, b) => a - b));
+    expect(scores).toHaveLength(6);
+    expect(h.score).toBeLessThan(scores.reduce((a, b) => a + b) / 6);
+    expect(h.score).toBeGreaterThanOrEqual(scores[0]);
+  });
+
+  it('挑出来的真是最合的几组，每组都有我，人数对', () => {
+    for (const size of [3, 4, 5]) {
+      const got = houses(me, pool, size);
+      expect(got).toHaveLength(3);
+      for (const h of got) {
+        expect(h.all[0].id).toBe(me.id);
+        expect(new Set(h.all.map((p) => p.id)).size).toBe(size);
+      }
+      expect(got[0].score).toBeGreaterThanOrEqual(got[2].score);
+    }
+    const all = pool.flatMap((a, i) => pool.slice(i + 1).map((b) => house([me, a, b]).score));
+    expect(houses(me, pool, 3)[0].score).toBe(Math.max(...all));
+    expect(houses(me, pool.slice(0, 1), 3)).toEqual([]);
+  });
+
+  it('收到两百间也算得很快', () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ ...pool[i % 7], id: `x${1000 + i}` }));
+    const t = performance.now();
+    expect(houses(me, many, 5)).toHaveLength(3);
+    expect(performance.now() - t).toBeLessThan(1500);
+  });
+});
+
 describe('实际的事', () => {
+  it('一起找：房租听出得少的，日子听来得晚的；有人没填、货币不同就不下结论', () => {
+    const [a, b] = [person({ budget: 900, movein: 100 }), person({ budget: 700, movein: 130 })];
+    expect(plan([a, b])).toEqual({ budget: b, movein: 130 });
+    expect(plan([a, person()])).toEqual({ budget: null, movein: null });
+    expect(plan([a, { ...b, currency: 1 }]).budget).toBeNull();
+  });
+
   const state = (a: Partial<Profile>, b: Partial<Profile>, key: string) =>
     facts(person(a), person(b)).find((f) => f.key === key)?.state;
 
@@ -115,6 +244,13 @@ describe('实际的事', () => {
     expect(state({ budget: 1000 }, { budget: 800 }, 'budget')).toBe('ok');
     expect(state({ budget: 1000 }, { budget: 600 }, 'budget')).toBe('off');
     expect(state({ budget: 1000 }, { budget: 600, currency: 1 }, 'budget')).toBe('info');
+  });
+
+  it('一个要自己一间、一个要合住才算对不上', () => {
+    expect(state({ room: 1 }, { room: 2 }, 'room')).toBe('off');
+    expect(state({ room: 1 }, { room: 3 }, 'room')).toBe('ok');
+    expect(state({ room: 2 }, { room: 2 }, 'room')).toBe('ok');
+    expect(state({}, { room: 2 }, 'room')).toBe('info');
   });
 
   it('对方没填就不列', () => {
@@ -131,7 +267,7 @@ describe('实际的事', () => {
 
 describe('房间链接', () => {
   const full = person({
-    name: '小满🐈', paint: 7, budget: 1250, currency: 1, movein: dateToDays('2027-08-01'), mates: 4,
+    name: '小满🐈', paint: 7, room: 2, budget: 1250, currency: 1, movein: dateToDays('2027-08-01'), mates: 4,
     gender: 3, sameGender: true, year: 6, area: '学校东门，走路十分钟', contact: 'wx: xiaoman_01',
     answers: HABITS.map((h) => optionCount(h) - 1), weights: HABITS.map((_, i) => i % 3),
   });
@@ -144,16 +280,27 @@ describe('房间链接', () => {
 
   it('夹在一段话里也找得到，后面跟着标点也行', () => {
     const link = linkOf(full, 'https://x.github.io/Awise/#/room');
-    expect(link).toMatch(/^https:\/\/x\.github\.io\/Awise\/#r=1/);
+    expect(link).toMatch(/^https:\/\/x\.github\.io\/Awise\/#r=2/);
     expect(findRoom(`这是我的房间 ${link}。你看看`)).toEqual(full);
     expect(findRoom(`(${link}).`)).toEqual(full);
     expect(findRoom('你好')).toBeNull();
   });
 
+  it('第 1 版的链接照样认，只是没说住几间', () => {
+    const old = encode(full).replace(/^2(.{23})./, '1$1');
+    expect(decode(old)).toEqual({ ...full, room: 0 });
+  });
+
+  it('一段聊天记录里有几间就收几间', () => {
+    const [a, b] = [person({ id: 'aaaaa' }), person({ id: 'bbbbb', name: 'Bob' })];
+    expect(findRooms(`小A：${linkOf(a, 'https://x/')}\n小B: ${linkOf(b, 'https://x/')} 看看`)).toEqual([a, b]);
+    expect(findRooms('没有')).toEqual([]);
+  });
+
   it('改坏的、越界的一律不认', () => {
     const code = encode(person());
     const swap = (i: number, c: string) => code.slice(0, i) + c + code.slice(i + 1);
-    for (const bad of ['', '1', code.slice(1), swap(0, '2'), code + '!', swap(18, '9'), swap(8, 'e'), code.replace(/\.[^.]*$/, '.')])
+    for (const bad of ['', '1', code.slice(1), swap(0, '1'), swap(0, '3'), swap(24, '4'), code + '!', swap(18, '9'), swap(8, 'e'), code.replace(/\.[^.]*$/, '.')])
       expect(decode(bad), bad).toBeNull();
     // 乱码的文字
     expect(decode(code.replace(/\.[^.]*$/, '._____'))).toBeNull();

@@ -5,6 +5,7 @@ import { I18nProvider } from './i18n';
 import { spot, swap, useRoute } from './route';
 import { addPerson, get, setNext, useStore } from './store';
 import { Home } from './ui/Home';
+import { House } from './ui/House';
 import { MyRoom } from './ui/MyRoom';
 import { People } from './ui/People';
 import { Setup } from './ui/Setup';
@@ -35,6 +36,8 @@ function Pages() {
       return <People />;
     case 'with':
       return <With key={route.id} id={route.id} />;
+    case 'house':
+      return <House ids={route.ids} />;
     default:
       return <Home />;
   }

@@ -56,7 +56,7 @@ export function LiveRoom({ look, children }: { look: Look; children?: ReactNode 
     };
   }, [round]);
 
-  const key = `${look.id}/${look.paint}/${look.answers.join()}`;
+  const key = `${look.id}/${look.paint}/${look.answers.join()}/${look.weights.join()}`;
   useEffect(() => {
     stage.current?.show(last.current, !matchMedia('(prefers-reduced-motion: reduce)').matches);
   }, [key]);

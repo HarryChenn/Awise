@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { HABITS, optionCount } from './engine/habits';
+import { Habit, HABITS, optionCount } from './engine/habits';
 import { decode, encode } from './engine/link';
 import { blank, isDone, Profile } from './engine/profile';
 import { isSample } from './engine/samples';
@@ -15,11 +15,16 @@ interface State {
   people: Profile[];
   /** 打开了别人的链接、自己还没布置：布置完直接去比 */
   next: string | null;
+  /** 和每个人谈好的约定：哪件事挑了哪几条（文案里的 deal.习惯.第几个） */
+  deals: Record<string, Deal>;
 }
+export type Deal = Partial<Record<Habit, number[]>>;
+export const DEALS = 3;
 
 const ME = 'awise-me';
 const PEOPLE = 'awise-people';
 const NEXT = 'awise-next';
+const RULES = 'awise-deals';
 
 function parse(raw: string | null): unknown {
   try {
@@ -54,14 +59,32 @@ function readPeople(): Profile[] {
   return raw.flatMap((c) => (typeof c === 'string' ? (decode(c) ?? []) : []));
 }
 
-const read = (): State => ({ me: readMe(), people: readPeople(), next: load(NEXT) });
+function readDeals(): State['deals'] {
+  const raw = parse(load(RULES));
+  const out: State['deals'] = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, deal] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^[0-9a-z]{5}$/.test(id) || !deal || typeof deal !== 'object') continue;
+    const mine: Deal = {};
+    for (const h of HABITS) {
+      const list = (deal as Record<string, unknown>)[h];
+      if (!Array.isArray(list)) continue;
+      const good = Array.from({ length: DEALS }, (_, k) => k).filter((k) => list.includes(k));
+      if (good.length) mine[h] = good;
+    }
+    if (Object.keys(mine).length) out[id] = mine;
+  }
+  return out;
+}
+
+const read = (): State => ({ me: readMe(), people: readPeople(), next: load(NEXT), deals: readDeals() });
 let state = read();
 const subs = new Set<() => void>();
 
 // 从聊天软件点开链接常常会多开一个标签页。另一页存了东西就重新读，不然这一页再存会把它盖掉
 if (typeof addEventListener === 'function')
   addEventListener('storage', (e) => {
-    if (e.key !== null && ![ME, PEOPLE, NEXT].includes(e.key)) return;
+    if (e.key !== null && ![ME, PEOPLE, NEXT, RULES].includes(e.key)) return;
     state = read();
     subs.forEach((f) => f());
   });
@@ -71,6 +94,7 @@ function set(next: Partial<State>) {
   save(ME, JSON.stringify(state.me));
   save(PEOPLE, state.people.length ? JSON.stringify(state.people.map(encode)) : null);
   save(NEXT, state.next);
+  save(RULES, Object.keys(state.deals).length ? JSON.stringify(state.deals) : null);
   subs.forEach((f) => f());
 }
 
@@ -91,7 +115,17 @@ export const setNext = (next: string | null) => set({ next });
 export const addPerson = (p: Profile) => {
   if (!isSample(p.id)) set({ people: [p, ...state.people.filter((x) => x.id !== p.id)] });
 };
-export const removePerson = (id: string) =>
-  set({ people: state.people.filter((p) => p.id !== id), next: state.next === id ? null : state.next });
+export const removePerson = (id: string) => {
+  const { [id]: _, ...deals } = state.deals;
+  set({ people: state.people.filter((p) => p.id !== id), next: state.next === id ? null : state.next, deals });
+};
+/** 挑上或者去掉一条约定 */
+export const agree = (id: string, habit: Habit, k: number) => {
+  const { [habit]: old = [], ...rest } = state.deals[id] ?? {};
+  const list = old.includes(k) ? old.filter((x) => x !== k) : [...old, k].sort();
+  const deal: Deal = list.length ? { ...rest, [habit]: list } : rest;
+  const { [id]: _, ...others } = state.deals;
+  set({ deals: Object.keys(deal).length ? { ...others, [id]: deal } : others });
+};
 /** 换设备：把自己的链接在新设备上打开，认领回来 */
 export const claim = (p: Profile) => set({ me: p, people: state.people.filter((x) => x.id !== p.id), next: null });

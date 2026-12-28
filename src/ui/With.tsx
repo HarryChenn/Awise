@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Copy, Share, Trash2 } from 'lucide-react';
 import { HABITS } from '../engine/habits';
-import { Fact, facts, match, Match, Row, verdict } from '../engine/match';
+import { could, Fact, facts, match, Match, plan, Row, verdict } from '../engine/match';
 import { isDone, Profile } from '../engine/profile';
 import { isSample, samples } from '../engine/samples';
-import { useI18n } from '../i18n';
+import { Lang, T, useI18n } from '../i18n';
 import type { Key } from '../i18n/dict';
-import { factText } from '../i18n/format';
-import { PLACE, project } from '../room/frame';
+import { dateText, factText, listText } from '../i18n/format';
+import { project, spotOf } from '../room/frame';
 import { go } from '../route';
-import { claim, removePerson, setNext, useStore } from '../store';
-import { ByHand, IconBtn, Nav, Room, useShare } from './bits';
+import { agree, claim, Deal, DEALS, removePerson, setNext, useStore } from '../store';
+import { ByHand, IconBtn, Nav, Peek, Room, useShare } from './bits';
 import { resumeStep } from './Home';
 
 /** 房间里最多标几处 */
@@ -71,14 +71,7 @@ function Visit({ them }: { them: Profile }) {
               {t('with.claim')}
             </button>
           )}
-          <h2 className="sub">{t('with.answers', { name: them.name })}</h2>
           <dl className="lines">
-            {HABITS.map((h, i) => (
-              <div key={h}>
-                <dt>{t(`h.${h}`)}</dt>
-                <dd>{t(`q.${h}.${them.answers[i]}` as Key)}</dd>
-              </div>
-            ))}
             {list.map(({ key }) => (
               <div key={key}>
                 <dt>{t(`f.${key}` as Key)}</dt>
@@ -86,6 +79,19 @@ function Visit({ them }: { them: Profile }) {
               </div>
             ))}
           </dl>
+          {/* 先看了对方的答案，自己就容易跟着选，所以收着 */}
+          <details className="hush">
+            <summary>{t('with.answers', { name: them.name })}</summary>
+            <p className="note">{t('with.sway')}</p>
+            <dl className="lines">
+              {HABITS.map((h, i) => (
+                <div key={h}>
+                  <dt>{t(`h.${h}`)}</dt>
+                  <dd>{t(`q.${h}.${them.answers[i]}` as Key)}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
           <Contact them={them} />
         </div>
       </div>
@@ -95,24 +101,26 @@ function Visit({ them }: { them: Profile }) {
 
 function Compare({ me, them }: { me: Profile; them: Profile }) {
   const { t, lang } = useI18n();
+  const deal = useStore().deals[them.id] ?? {};
   const m = match(me, them);
   const share = useShare(me);
   const talk = m.rows.filter((r) => r.talk);
   const fine = m.rows.filter((r) => !r.talk);
   const list = facts(me, them);
   const off = list.filter((f) => f.state === 'off').map((f) => t(`f.${f.key}` as Key));
+  const best = could(me, them, m);
 
   return (
     <main className="page">
       <Nav />
       <div className="floor">
         <Room look={me}>
-          <Pins rows={talk} />
+          <Pins rows={talk} side="me" deal={deal} />
         </Room>
         <Room look={them}>
-          <Pins rows={talk} />
+          <Pins rows={talk} side="them" deal={deal} />
         </Room>
-        <Score m={m} />
+        <Score n={m.score} clash={hits(m)} />
       </div>
       <div className="doors" aria-hidden="true">
         <span>{t('with.you')}</span>
@@ -124,21 +132,27 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
           {t(`with.${verdict(m)}`)}
         </h1>
         <p className="lead">{t('with.sides', { name: them.name, a: m.mine, b: m.theirs })}</p>
-        {off.length > 0 && <p className="offs">{t('with.offs', { list: off.join(lang === 'zh' ? '、' : ', ') })}</p>}
+        {m.clashes.some((r) => !deal[r.habit]) ? (
+          <p className="next">{t('with.stuck')}</p>
+        ) : (
+          talk.length > 0 && !m.blocked && best > m.score && <p className="next">{t('with.could', { n: best })}</p>
+        )}
+        {off.length > 0 && <p className="offs">{t('with.offs', { list: listText(lang, off) })}</p>}
       </header>
 
       <div className="columns">
         <div>
           {talk.length > 0 && (
-            <section>
+            <section className="s-talk">
               <h2 className="sub">{t('with.talk')}</h2>
               <ol className="talk">
                 {talk.map((r, i) => (
-                  <Talk key={r.habit} row={r} n={i + 1} name={them.name} />
+                  <Talk key={r.habit} row={r} n={i + 1} me={me} them={them} picked={deal[r.habit] ?? []} />
                 ))}
               </ol>
             </section>
           )}
+
           <section>
             <h2 className="sub">{t('with.fine')}</h2>
             <Sides
@@ -147,10 +161,12 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
             />
           </section>
         </div>
-        <div>
+        <div className="along">
+          {talk.length > 0 && <Rules me={me} them={them} talk={talk} deal={deal} />}
           {list.length > 0 && (
             <section>
               <h2 className="sub">{t('with.facts')}</h2>
+              <PlanLine all={[me, them]} />
               <Sides
                 name={them.name}
                 rows={list.map(({ key, state }) => ({
@@ -191,19 +207,20 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
 }
 
 /** 两间房中间那面墙上的圆牌 */
-const Score = ({ m }: { m: Match }) => (
-  <p className="score" data-clash={m.clashes.length > 0} data-full={m.score === 100}>
-    <b>{m.score}</b>%
+export const Score = ({ n, clash }: { n: number; clash: boolean }) => (
+  <p className="score" data-clash={clash} data-full={n === 100}>
+    <b>{n}</b>%
   </p>
 );
+export const hits = (m: Match) => m.clashes.length > 0 || m.blocked;
 
-/** 要谈的事标在两间房的同一处，号码和下面的单子对得上 */
-const Pins = ({ rows }: { rows: Row[] }) => (
+/** 要谈的事标在两间房里那样东西上，号码和下面的单子对得上；谈好了就变黑 */
+const Pins = ({ rows, side, deal }: { rows: Row[]; side: 'me' | 'them'; deal: Deal }) => (
   <>
     {rows.slice(0, PINS).map((r, i) => {
-      const { left, top } = project(PLACE[r.habit]);
+      const { left, top } = project(spotOf(r.habit, r[side]));
       return (
-        <i className="pin" key={r.habit} aria-hidden="true" style={{ left: `${left}%`, top: `${top}%` }}>
+        <i className="pin" key={r.habit} aria-hidden="true" data-done={!!deal[r.habit]} style={{ left: `${left}%`, top: `${top}%` }}>
           {i + 1}
         </i>
       );
@@ -211,31 +228,123 @@ const Pins = ({ rows }: { rows: Row[] }) => (
   </>
 );
 
-function Talk({ row, n, name }: { row: Row; n: number; name: string }) {
+/** 一件要谈的事：两边那样东西放大了摆在一起，下面挑几条做得到的 */
+function Talk({ row, n, me, them, picked }: { row: Row; n: number; me: Profile; them: Profile; picked: number[] }) {
   const { t } = useI18n();
-  const { habit, clash } = row;
+  const { habit, clash, cost, why } = row;
+  const name = them.name;
   return (
     <li>
-      <i className="pin" aria-hidden="true">
+      <i className="pin" aria-hidden="true" data-done={picked.length > 0}>
         {n}
       </i>
       <div>
         <h3>
           {t(`h.${habit}`)}
-          {clash.length > 0 && <small className="tag tag-red">{t(clash.length === 2 ? 'with.clash.both' : `with.clash.${clash[0]}`, { name })}</small>}
+          {clash.length > 0 ? (
+            <small className="tag tag-red">{t(clash.length === 2 ? 'with.clash.both' : `with.clash.${clash[0]}`, { name })}</small>
+          ) : (
+            <small className="note">{t('with.cost', { n: cost })}</small>
+          )}
         </h3>
-        <p className="sides">
-          <span>
-            {t('with.you')} <b>{t(`q.${habit}.${row.me}` as Key)}</b>
-          </span>
-          <span>
-            {name} <b>{t(`q.${habit}.${row.them}` as Key)}</b>
-          </span>
-        </p>
-        <p className="note">{t(`tip.${habit}`)}</p>
+        <div className="peeks">
+          {([['with.you', me, row.me], ['', them, row.them]] as const).map(([you, p, answer], i) => (
+            <p key={i}>
+              <Peek look={p} habit={habit} answer={answer} />
+              <span>
+                {you ? t(you) : name} <b>{t(`q.${habit}.${answer}` as Key)}</b>
+              </span>
+            </p>
+          ))}
+        </div>
+        {why.map((w) => (
+          <p className="note" key={w}>
+            {t(`with.${w}`)}
+          </p>
+        ))}
+        <div className="deals" role="group" aria-label={`${t(`h.${habit}`)}: ${t('with.pick')}`}>
+          {Array.from({ length: DEALS }, (_, k) => (
+            <button key={k} aria-pressed={picked.includes(k)} onClick={() => agree(them.id, habit, k)}>
+              {picked.includes(k) && <Check />}
+              {t(`deal.${habit}.${k}` as Key)}
+            </button>
+          ))}
+        </div>
       </div>
     </li>
   );
+}
+
+/** 挑好的几条凑成一张约定，能整张发给对方 */
+function Rules({ me, them, talk, deal }: { me: Profile; them: Profile; talk: Row[]; deal: Deal }) {
+  const { t, lang } = useI18n();
+  const [copied, setCopied] = useState('');
+  const done = talk.filter((r) => deal[r.habit]);
+  const rows = done.map((r) => ({ habit: r.habit, what: t(`h.${r.habit}`), list: deal[r.habit]!.map((k) => t(`deal.${r.habit}.${k}` as Key)) }));
+  const colon = lang === 'zh' ? '：' : ': ';
+  const text = [
+    t('with.deal.title', { a: me.name, b: them.name }),
+    ...rows.map((r) => r.what + colon + r.list.join(lang === 'zh' ? '；' : '; ')),
+    planText(t, lang, [me, them]),
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const sheet = typeof navigator !== 'undefined' && 'share' in navigator && matchMedia('(pointer: coarse)').matches;
+
+  const send = async () => {
+    try {
+      if (sheet) return await navigator.share({ text });
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+    }
+    // 复制不了也不要紧，字就在上面，能自己选中
+    await navigator.clipboard?.writeText(text).then(() => setCopied(text), () => undefined);
+  };
+
+  return (
+    <section className="s-rules">
+      <h2 className="sub">
+        {t('with.deal')}
+        <small className="note">{t('with.deal.count', { n: done.length, all: talk.length })}</small>
+      </h2>
+      {rows.length === 0 ? (
+        <p className="note">{t('with.deal.none')}</p>
+      ) : (
+        <>
+          <p className="plan" role="status">
+            {t('with.now', { n: match(me, them, (h) => done.some((r) => r.habit === h)).score })}
+          </p>
+          <dl className="rules">
+            {rows.map((r) => (
+              <div key={r.habit}>
+                <dt>{r.what}</dt>
+                {r.list.map((line) => (
+                  <dd key={line}>{line}</dd>
+                ))}
+              </div>
+            ))}
+          </dl>
+          <button className="pill" onClick={send}>
+            {copied === text ? <Check /> : sheet ? <Share /> : <Copy />}
+            <span aria-live="polite">{t(copied === text ? 'room.copied' : sheet ? 'with.deal.send' : 'with.deal.copy')}</span>
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** 「一起找的话」：房租按出得最少的算，日子按最晚能搬的算 */
+function planText(t: T, lang: Lang, all: Profile[]) {
+  const { budget, movein } = plan(all);
+  const n = budget ? factText(t, lang, budget, 'budget') : '';
+  const d = movein === null ? '' : t('v.movein', { d: dateText(lang, movein) });
+  return n && d ? t('with.plan', { n, d }) : n ? t('with.plan.budget', { n }) : d ? t('with.plan.movein', { d }) : '';
+}
+export function PlanLine({ all }: { all: Profile[] }) {
+  const { t, lang } = useI18n();
+  const text = planText(t, lang, all);
+  return text ? <p className="plan">{text}</p> : null;
 }
 
 interface SideRow {
