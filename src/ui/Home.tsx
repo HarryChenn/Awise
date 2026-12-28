@@ -1,10 +1,10 @@
 import { FormEvent, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { encode, findRoom } from '../engine/link';
+import { encode, findRooms } from '../engine/link';
 import { isDone } from '../engine/profile';
 import { useI18n } from '../i18n';
-import { go } from '../route';
-import { useStore } from '../store';
+import { go, PICK } from '../route';
+import { addPerson, useStore } from '../store';
 import { Front, IconBtn } from './bits';
 import { Logo, Mark } from './icons';
 
@@ -12,7 +12,7 @@ import { Logo, Mark } from './icons';
 export const resumeStep = (name: string, answers: number[]) => {
   if (!name.trim()) return 0;
   const i = answers.indexOf(-1);
-  return i < 0 ? 13 : i + 1;
+  return i < 0 ? PICK : i + 1;
 };
 
 export function Home({ bad = false }: { bad?: boolean }) {
@@ -50,14 +50,20 @@ export function Home({ bad = false }: { bad?: boolean }) {
 /** 粘贴别人的链接。首页是普通的框，「别人的房间」那页是一整行大字 */
 export function PasteLink({ big = false, bad = false }: { big?: boolean; bad?: boolean }) {
   const { t } = useI18n();
+  const { me } = useStore();
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState(bad);
 
   const open = (value: string) => {
-    const p = findRoom(value);
-    if (p) go(`r=${encode(p)}`);
+    const list = findRooms(value);
+    // 整段聊天记录里有好几间：都收下，去看单子
+    if (list.length > 1) {
+      list.filter((p) => p.id !== me.id).forEach(addPerson);
+      setText('');
+      go('people');
+    } else if (list.length) go(`r=${encode(list[0])}`);
     else setWrong(value.trim() !== '');
-    return !!p;
+    return list.length > 0;
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -82,7 +88,7 @@ export function PasteLink({ big = false, bad = false }: { big?: boolean; bad?: b
           }}
           // 粘贴进来是完整链接就直接打开，不用再按一下
           onPaste={(e) => {
-            if (findRoom(e.clipboardData.getData('text'))) {
+            if (findRooms(e.clipboardData.getData('text')).length) {
               e.preventDefault();
               open(e.clipboardData.getData('text'));
             }

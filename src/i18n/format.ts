@@ -12,6 +12,8 @@ export function factText(t: T, lang: Lang, p: Profile, key: FactKey): string {
       return p.movein === null ? '' : t('v.movein', { d: dateText(lang, p.movein) });
     case 'mates':
       return p.mates === null ? '' : t(p.mates === 1 ? 'v.mates.1' : p.mates === 4 ? 'v.mates.4' : 'v.mates', { n: p.mates });
+    case 'room':
+      return p.room ? t(`bed.${p.room}` as Key) : '';
     case 'area':
       return p.area;
     case 'gender':
@@ -20,6 +22,9 @@ export function factText(t: T, lang: Lang, p: Profile, key: FactKey): string {
       return p.year ? t(`year.${p.year}` as Key) : '';
   }
 }
+
+/** 几样东西连着说 */
+export const listText = (lang: Lang, words: string[]) => words.join(lang === 'zh' ? '、' : ', ');
 
 export function dateText(lang: Lang, days: number) {
   return new Date(`${daysToDate(days)}T00:00:00Z`).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', {

@@ -1,20 +1,25 @@
 import { ArrowRight, Check, Copy, Share } from 'lucide-react';
-import { HABITS } from '../engine/habits';
+import { HABITS, lineCount, weightOf } from '../engine/habits';
 import type { FactKey } from '../engine/match';
 import { useI18n } from '../i18n';
 import type { Key } from '../i18n/dict';
 import { factText } from '../i18n/format';
-import { PLACE, project } from '../room/frame';
+import { BOARD, project, spotOf } from '../room/frame';
+import { LAST, PICK } from '../route';
 import { useStore } from '../store';
 import { ByHand, Dots, Front, useShare } from './bits';
 import { LiveRoom } from './LiveRoom';
 
-const FACTS: FactKey[] = ['budget', 'movein', 'mates', 'area', 'year', 'gender'];
+const FACTS: FactKey[] = ['budget', 'movein', 'mates', 'room', 'area', 'year', 'gender'];
 
 export function MyRoom() {
   const { t, lang } = useI18n();
   const { me } = useStore();
   const share = useShare(me);
+  const spots = [
+    ...HABITS.map((h, i) => ({ step: i + 1, at: project(spotOf(h, me.answers[i])), what: t(`h.${h}`), answer: t(`q.${h}.${me.answers[i]}` as Key) })),
+    { step: PICK, at: project(BOARD), what: t('weight.lines'), answer: t('weight.lines.n', { n: lineCount(me) }) },
+  ];
 
   return (
     <Front
@@ -23,10 +28,13 @@ export function MyRoom() {
         <LiveRoom look={me}>
           {/* 点房间里的东西就改那一题；和右边的单子是同一套，读屏只读单子 */}
           <div className="spots" aria-hidden="true">
-            {HABITS.map((h, i) => {
-              const { left, top } = project(PLACE[h]);
-              return <a key={h} href={`#/edit/${i + 1}`} tabIndex={-1} title={t(`h.${h}`)} style={{ left: `${left}%`, top: `${top}%` }} />;
-            })}
+            {spots.map(({ step, at, what, answer }) => (
+              <a key={step} href={`#/edit/${step}`} tabIndex={-1} data-side={at.left > 70 ? 'left' : 'right'} style={{ left: `${at.left}%`, top: `${at.top}%` }}>
+                <span>
+                  {what} <b>{answer}</b>
+                </span>
+              </a>
+            ))}
           </div>
         </LiveRoom>
       }
@@ -53,16 +61,19 @@ export function MyRoom() {
             <a href={`#/edit/${i + 1}`} aria-label={`${t('room.edit', { what: t(`h.${h}`) })}: ${t(`q.${h}.${me.answers[i]}` as Key)}`}>
               <span>{t(`h.${h}`)}</span>
               <b>{t(`q.${h}.${me.answers[i]}` as Key)}</b>
-              {me.weights[i] !== 1 && <small className={me.weights[i] === 2 ? 'tag tag-ink' : 'tag'}>{t(`weight.${me.weights[i]}` as Key)}</small>}
+              {weightOf(me, i) !== 1 && <small className={weightOf(me, i) === 2 ? 'tag tag-ink' : 'tag'}>{t(`weight.${weightOf(me, i)}` as Key)}</small>}
             </a>
           </li>
         ))}
       </ul>
       <div className="row rest">
+        <a className="text" href={`#/edit/${PICK}`}>
+          {t('room.edit', { what: t('weight.lines') })}
+        </a>
         <a className="text" href="#/edit/0">
           {t('room.edit', { what: `${t('set.name')}${lang === 'zh' ? '、' : ', '}${t('set.paint')}` })}
         </a>
-        <a className="text" href="#/edit/13">
+        <a className="text" href={`#/edit/${LAST}`}>
           {t('room.edit', { what: t('with.facts') })}
         </a>
       </div>

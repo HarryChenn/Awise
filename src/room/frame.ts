@@ -27,6 +27,24 @@ export const PLACE: Record<Habit, [number, number, number]> = {
   study: [1.98, 0.95, 0.05],
 };
 
+/** 书桌上方的软木板，每条底线钉一张红纸条 */
+export const BOARD: [number, number, number] = [W / 2, 1.72, 0.08];
+
+/** 有几件事，不同的答案摆在不同的地方 */
+const ELSEWHERE: Partial<Record<Habit, Record<number, [number, number, number]>>> = {
+  music: { 0: [-1.9, 0.45, 1.02] },
+  pets: { 1: [-0.8, 0.1, 1.16], 2: [0.79, 1.5, -1.58], 3: [-0.86, 0.3, 1.12] },
+  smoke: { 0: [-0.98, 1.38, -1.5], 1: [-1.02, 1.5, -1.52] },
+};
+/** 这个答案对应的东西在哪 */
+export const spotOf = (h: Habit, answer: number) => ELSEWHERE[h]?.[answer] ?? PLACE[h];
+
+/** 单看这件东西时放大几倍 */
+export const ZOOM: Record<Habit, number> = {
+  sleep: 4.2, wake: 4.4, clean: 3.4, cook: 3.4, guests: 2.5, music: 3.4,
+  pets: 3.6, share: 3.8, smoke: 4.2, drink: 3.8, social: 2.3, study: 3.4,
+};
+
 /** 房间里的一点落在画面的百分之几处。画面就是敞口那个平面，从眼睛连过去取交点 */
 export function project([x, y, z]: [number, number, number]) {
   const front = D / 2;

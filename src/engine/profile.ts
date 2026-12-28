@@ -23,6 +23,8 @@ export interface Profile {
   movein: number | null;
   /** 想找几个室友，4 是四个以上 */
   mates: number | null;
+  /** 1 要自己一间，2 合住一间，3 都行，0 没说 */
+  room: number;
   /** 1 女 2 男 3 其他，0 没说 */
   gender: number;
   /** 只和同性别的人住 */
@@ -46,6 +48,7 @@ export const blank = (): Profile => ({
   currency: 0,
   movein: null,
   mates: null,
+  room: 0,
   gender: 0,
   sameGender: false,
   year: 0,

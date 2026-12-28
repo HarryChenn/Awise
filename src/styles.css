@@ -513,7 +513,7 @@ strong, b {
   }
 }
 
-/* 点东西改答案：指针移到房间上才露出来，手机上用下面的单子 */
+/* 点东西改答案：指针移到房间上露出圆点，移到圆点上写出是什么；手机上圆点一直在 */
 .spots a {
   position: absolute;
   display: grid;
@@ -539,6 +539,40 @@ strong, b {
   transform: scale(1.5);
 }
 
+.spots span {
+  position: absolute;
+  left: 32px;
+  z-index: 1;
+  padding: 0.3rem 0.8rem;
+  border-radius: 99px;
+  background: #fff;
+  box-shadow: var(--float);
+  color: var(--soft);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.spots a[data-side='left'] span {
+  right: 32px;
+  left: auto;
+}
+
+.spots b {
+  margin-left: 0.25rem;
+  color: var(--ink);
+}
+
+.spots a:hover {
+  z-index: 1;
+}
+
+.spots a:hover span {
+  opacity: 1;
+}
+
 @media (hover: hover) {
   .live:hover .spots a {
     opacity: 1;
@@ -546,7 +580,16 @@ strong, b {
 }
 
 @media (hover: none) {
-  .spots {
+  .spots a {
+    opacity: 0.9;
+  }
+
+  .spots a::before {
+    width: 9px;
+    height: 9px;
+  }
+
+  .spots span {
     display: none;
   }
 }
@@ -564,12 +607,34 @@ strong, b {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  transition: background 0.2s;
+}
+
+/* 谈好了 */
+.pin[data-done='true'] {
+  background: var(--ink);
 }
 
 .room > .pin {
   position: absolute;
   margin: -13px;
   box-shadow: 0 0 0 2px #fff, 0 2px 8px #0008;
+}
+
+/* 房间里的一样东西，凑近看 */
+.peek {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4.6 / 3.4;
+  border-radius: 10px;
+  background: var(--wall);
+}
+
+.peek img {
+  position: absolute;
+  max-width: none;
+  animation: fade 0.35s ease-out;
 }
 
 /* ---------- 左边一栋楼，右边白纸黑字 ---------- */
@@ -811,6 +876,66 @@ strong, b {
   margin-top: 1.3rem;
 }
 
+/* 走到第几题 */
+.ticks {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 0.9rem;
+}
+
+.ticks i {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: #e4e4e1;
+  transition: background 0.3s;
+}
+
+.ticks i[data-on='true'] {
+  background: var(--ink);
+}
+
+/* 十二件事排在一起标轻重 */
+.picks {
+  margin-top: 1rem;
+}
+
+.picks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 48px;
+}
+
+.picks p {
+  display: grid;
+  line-height: 1.3;
+}
+
+.picks span {
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picks .seg {
+  flex: none;
+}
+
+.picks .seg button {
+  min-height: 32px;
+  padding: 0 0.8rem;
+  font-size: 0.85rem;
+}
+
+.picks .seg button[aria-pressed='true']:last-child {
+  background: var(--ink);
+  color: #fff;
+}
+
 /* 有没有这句话都占着地方，按钮不跳 */
 .weigh .note {
   min-height: 1.55em;
@@ -995,6 +1120,7 @@ strong, b {
 
 .crates a {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border-radius: 2px;
 }
 
@@ -1024,8 +1150,90 @@ strong, b {
   white-space: nowrap;
 }
 
+/* 几个人的名字都要看得到 */
+.strip + .line strong {
+  white-space: normal;
+}
+
 .line b {
   font-variant-numeric: tabular-nums;
+}
+
+/* 这个分数是怎么来的 */
+.why {
+  font-size: 0.92rem;
+}
+
+.why.hit {
+  color: var(--red);
+}
+
+.sizes {
+  margin-bottom: 1.6rem;
+}
+
+/* 一屋人的封面：几间房挨着 */
+.strip {
+  --beam: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--beam);
+  aspect-ratio: 4.6 / 3.4;
+  margin-bottom: 0.9rem;
+  padding: var(--beam);
+  background: var(--slab);
+  box-shadow: 0 18px 40px -26px #0008;
+  transition: transform 0.5s var(--ease);
+}
+
+.crates .strip .room {
+  aspect-ratio: auto;
+  min-height: 0;
+  margin: 0;
+  box-shadow: none;
+  transform: none;
+}
+
+.strip[data-n='3'] > :first-child {
+  grid-column: 1 / -1;
+}
+
+.strip[data-n='5'] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.strip[data-n='5'] > * {
+  grid-column: span 2;
+}
+
+.strip[data-n='5'] > :nth-child(-n + 2) {
+  grid-column: span 3;
+}
+
+@media (hover: hover) {
+  .crates a:hover .strip {
+    transform: translateY(-5px);
+  }
+}
+
+.duos {
+  display: grid;
+  gap: 1rem;
+}
+
+.duos a {
+  display: block;
+}
+
+.duos .line + .why {
+  display: block;
+}
+
+.duos a:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
 }
 
 /* 同一层楼的两间，中间隔一面墙 */
@@ -1045,6 +1253,47 @@ strong, b {
 .floor-one {
   grid-template-columns: minmax(0, 1fr);
   margin: 0;
+}
+
+/* 三到五个人：自己在左上，分数压在正中 */
+.floor-many[data-n='3'], .floor-many[data-n='5'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.floor-many[data-n='4'] {
+  max-width: 960px;
+}
+
+.floor-many .score {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  transform: translate(22%, 22%);
+}
+
+/* 五间房空着一格，分数就放在那里 */
+@media (min-width: 821px) {
+  .floor-many[data-n='5'] .score {
+    right: 16.6%;
+    bottom: 25%;
+    transform: translate(50%, 50%);
+  }
+}
+
+.who {
+  position: absolute;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  max-width: calc(100% - 1.2rem);
+  overflow: hidden;
+  padding: 0.15rem 0.7rem;
+  border-radius: 99px;
+  background: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .doors {
@@ -1104,6 +1353,12 @@ strong, b {
   margin: 1.8rem auto 0;
 }
 
+.next {
+  margin-top: 0.3rem;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
 .offs {
   margin-top: 0.3rem;
   color: var(--red);
@@ -1116,6 +1371,15 @@ strong, b {
   gap: 0 clamp(2rem, 6vw, 5.5rem);
   max-width: 1180px;
   margin: 0 auto;
+}
+
+/* 左边一件件谈，右边的约定跟着走 */
+@media (min-width: 821px) {
+  .along {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
 }
 
 .sub {
@@ -1157,6 +1421,94 @@ strong, b {
   margin-left: 0.3rem;
   color: var(--ink);
   font-weight: 500;
+}
+
+.peeks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+  max-width: 480px;
+  margin: 0.7rem 0 0.6rem;
+}
+
+.peeks p > span:last-child {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--soft);
+  line-height: 1.4;
+}
+
+.peeks b {
+  margin-left: 0.2rem;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* 可以挑的约定 */
+.deals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.deals button {
+  --soft: #686865;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0.35rem 1rem;
+  border-radius: 20px;
+  background: var(--fill);
+  font-size: 0.93rem;
+  line-height: 1.35;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.deals button:hover {
+  background: #ebebe8;
+}
+
+.deals button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.deals svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.4;
+}
+
+.sub small {
+  margin-left: 0.7rem;
+  font-weight: 400;
+}
+
+.rules {
+  display: grid;
+  gap: 0.8rem;
+  margin-bottom: 1.2rem;
+}
+
+.rules dt {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.rules dd {
+  font-size: 1.05rem;
+}
+
+.plan {
+  margin-bottom: 1rem;
+  font-weight: 500;
+}
+
+.verdict .plan {
+  margin: 0.3rem 0 0;
 }
 
 .compare {
@@ -1225,6 +1577,43 @@ strong, b {
   align-items: start;
   gap: clamp(2rem, 5vw, 4.5rem);
   padding-top: 1rem;
+}
+
+/* 对方的答案收着，点开才看 */
+.hush {
+  margin-top: 1.6rem;
+}
+
+.hush summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: 100%;
+  min-height: 44px;
+  font-weight: 550;
+  cursor: pointer;
+  list-style: none;
+}
+
+.hush summary::-webkit-details-marker {
+  display: none;
+}
+
+.hush summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: -4px 0 0 2px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+  transition: transform 0.2s;
+}
+
+.hush[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
 }
 
 .visit .start {
@@ -1306,6 +1695,11 @@ strong, b {
     display: block;
   }
 
+  /* 单子长，房间再让一点 */
+  .front-live:has(.picks, .facts-form) .tower {
+    --wide: 240px;
+  }
+
   .about {
     justify-self: start;
     max-width: 36rem;
@@ -1376,6 +1770,27 @@ strong, b {
     padding-inline: 0;
   }
 
+  .floor-many[data-n] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .floor-many[data-n='3'] > :first-child, .floor-many[data-n='5'] > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .floor-many .score {
+    right: var(--edge);
+    transform: translate(0, 30%);
+  }
+
+  .ticks {
+    margin-bottom: 0.5rem;
+  }
+
+  .picks {
+    margin-top: 0.6rem;
+  }
+
   .floor .pin {
     width: 20px;
     height: 20px;
@@ -1386,6 +1801,19 @@ strong, b {
 
   .columns, .visit {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 并成一列时，约定紧跟在要谈的事后面 */
+  .columns > div {
+    display: contents;
+  }
+
+  .s-talk {
+    order: -2;
+  }
+
+  .s-rules {
+    order: -1;
   }
 
   .verdict {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isSample } from '../engine/samples';
+import { lineCount } from '../engine/habits';
 import type { Look, Stage } from './stage';
 
 /**
@@ -11,7 +12,7 @@ interface Shot {
   hear: Set<(url: string) => void>;
 }
 const shots = new Map<string, Shot>();
-const keyOf = (l: Look) => `${l.id}/${l.paint}/${l.answers.join('')}`;
+const keyOf = (l: Look) => `${l.id}/${l.paint}/${l.answers.join('')}/${lineCount(l)}`;
 const ready = (l: Look) => (isSample(l.id) ? `${import.meta.env.BASE_URL}covers/${l.id}.webp` : (shots.get(keyOf(l))?.url ?? null));
 
 let stage: Stage | null = null;

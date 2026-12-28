@@ -15,22 +15,27 @@ Answer twelve questions to furnish your room, then send the link to someone you 
 
 ## How it works
 
-1. **Furnish the room.** Pick a name and a wall colour, then take one question at a time. Every answer puts something in the room: your bedtime sets the clock and the sky outside, a cat sleeps on the bed if you have one, and regular drinkers get a row of bottles.
-2. **Say how much it matters.** Mark each habit as *Whatever*, *Matters* or *Dealbreaker*.
-3. **Add the practical things.** Rent, move-in date, area and contact details are all optional.
-4. **Send the link.** Phones open the share sheet, computers copy it. If you change your room later, send the link again: old links keep the old answers. The other person sees your room first, furnishes their own, sees the comparison and sends their link back.
+1. **Furnish the room.** Pick a name and a wall colour, then tap through one question at a time. Every answer puts something in the room: your bedtime sets the clock and the sky outside, a cat sleeps on the bed if you have one, and regular drinkers get a row of bottles.
+2. **Say what matters most.** All twelve habits are listed together at the end, so you can weigh them against each other: *Whatever*, *Matters* or *Dealbreaker*. Each dealbreaker pins a red note to the board above the desk.
+3. **Add the practical things.** Rent, move-in date, own or shared bedroom, area and contact details are all optional.
+4. **Send the link.** Phones open the share sheet, computers copy it. The other person sees your room, but your answers stay folded away until they choose to look, so theirs aren't swayed. They furnish their own, see the comparison and send their link back. If you change your room later, send the link again: old links keep the old answers.
+5. **Settle things.** For everything worth talking about, the same corner of both rooms is shown side by side with three rules to pick from. The ones you pick become a list of house rules you can send.
+6. **Living with more than one?** Paste everyone's links (a whole group chat works) and Awise suggests the groups of three to five that get along best.
 
 On a phone you can add it to the home screen, where it opens like an app and works offline. The interface is in English and Chinese and follows your browser on the first visit.
 
 ## How the score works
 
-![Two rooms side by side with a 67% score; the four red numbers mark what to talk about](docs/compare.en.jpg)
+![Two rooms side by side with a 48% score; numbers mark what to talk about, and the first item shows the same corner of both rooms](docs/compare.en.jpg)
 
-- Each person rates the other by what they care about: *Whatever* counts 0.2, *Matters* counts 1, *Dealbreaker* counts 3. The score is the geometric mean of the two ratings, so it leans towards whoever is less happy.
-- Hitting either person's dealbreaker caps the score at 49%. Cooking and working at home rarely ruin a flat, so those two only count when the answers are at opposite ends.
-- 85% and up says "You’d get along". That line comes from the first version in 2022.
-- Smoking, drinking and pets only cost points when someone who does it meets someone who can't live with it. Two smokers don't lose points to each other.
-- Rent, dates and number of roommates stay out of the percentage. They are listed separately as matching or not.
+- Fit has a direction. Someone tidy living with someone messy minds a lot; the messy one only gets nagged. So each person has their own happiness score.
+- Everyone starts at 100. Each habit takes points off depending on how far apart you are and how much you care: *Whatever* counts 0.25, *Matters* 1, *Dealbreaker* 1.8. The further apart, the faster it adds up, so one big problem costs more than several small ones.
+- The total is 70% the less happy person and 30% the other. Each item shows how many points it cost.
+- Hitting a dealbreaker halves the score and caps it at 49%, and every further one lowers it again. Answers like “I won’t live with a smoker” are dealbreakers by themselves. So is “Same gender only” when the other person isn't.
+- Bedtimes depend on the rest: a late sleeper who plays music out loud costs more than one on headphones, and sharing a bedroom costs more than having your own.
+- 85% and up says “You’d get along”. That line comes from the first version in 2022.
+- For a group, every pair is compared. The hardest pair counts for 60% and the average for 40%.
+- Rent, dates and number of roommates stay out of the percentage. They are listed separately as matching or not, with the rent and date that would work for everyone.
 
 How well each pair of answers fits is written in the `FIT` tables in `src/engine/habits.ts`. The numbers are common-sense choices and have not been calibrated against real roommates.
 
@@ -47,8 +52,8 @@ Awise started in autumn 2022 as an iOS app that helped Emory students find off-c
 | | iOS app, 2022 | Website, now |
 | :-- | :-- | :-- |
 | Getting in | Install, sign up with a school email | Open a link |
-| Questions | 31, most answered with a number from 1 to 10 | 12, each a plain sentence plus how much it matters |
-| Result | One number, lower is better | A percentage, higher is better, plus what to talk about |
+| Questions | 31, most answered with a number from 1 to 10 | 12, each a plain sentence, then how much each one matters |
+| Result | One number, lower is better | A percentage, higher is better, plus what to talk about and house rules to pick |
 | Matches with | Everyone registered on the server | People who have swapped links |
 | Server | Needed | None |
 
@@ -68,8 +73,9 @@ Every push is tested and built; only `main` is published. In a fork, first set S
 
 ```
 src/engine/    Questions, fit, link format, sample people (no UI, all tested)
-  habits.ts    The twelve habits and how well each pair of answers fits
+  habits.ts    The twelve habits, how well each pair of answers fits, and in which direction
   match.ts     Score, dealbreakers, what to talk about, practical things
+  house.ts     Three to five people: every pair, and the best groups
   link.ts      Room ↔ link
 src/room/      The 3D room (three.js)
   furnish.ts   The object behind each answer
