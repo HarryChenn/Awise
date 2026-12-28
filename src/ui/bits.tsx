@@ -9,7 +9,7 @@ import { useCover } from '../room/snap';
 import type { Look } from '../room/stage';
 import { load, save } from '../storage';
 import { useStore } from '../store';
-import { Mark } from './icons';
+import { Logo, Mark } from './icons';
 
 /** 只有图标的圆按钮：含义写在 aria-label 和悬停提示里 */
 export function IconBtn({ label, className = '', children, ...rest }: { label: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -36,7 +36,7 @@ export function Nav({ at, name = false }: { at?: 'room' | 'people'; name?: boole
     <nav className="nav">
       <a className="home" href="#/" aria-label={t('nav.home')} title={t('nav.home')}>
         <Mark />
-        {name && <strong>Awise</strong>}
+        {name && <Logo />}
       </a>
       <div>
         {isDone(me) && (
