@@ -7,7 +7,7 @@ import { isSample, samples } from '../engine/samples';
 import { Lang, T, useI18n } from '../i18n';
 import type { Key } from '../i18n/dict';
 import { dateText, factText, listText } from '../i18n/format';
-import { project, spotOf } from '../room/frame';
+import { pinOf, project } from '../room/frame';
 import { go } from '../route';
 import { agree, claim, Deal, DEALS, removePerson, setNext, useStore } from '../store';
 import { ByHand, IconBtn, Nav, Peek, Room, useShare } from './bits';
@@ -218,7 +218,7 @@ export const hits = (m: Match) => m.clashes.length > 0 || m.blocked;
 const Pins = ({ rows, side, deal }: { rows: Row[]; side: 'me' | 'them'; deal: Deal }) => (
   <>
     {rows.slice(0, PINS).map((r, i) => {
-      const { left, top } = project(spotOf(r.habit, r[side]));
+      const { left, top } = project(pinOf(r.habit, r[side]));
       return (
         <i className="pin" key={r.habit} aria-hidden="true" data-done={!!deal[r.habit]} style={{ left: `${left}%`, top: `${top}%` }}>
           {i + 1}

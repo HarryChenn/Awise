@@ -59,7 +59,7 @@ describe('房间', () => {
   it('墙漆个数对得上；每件事摆的地方都在画面里', () => {
     expect(PAINTS).toHaveLength(PAINT_COUNT);
     const spots = HABITS.flatMap((h) => Array.from({ length: optionCount(h) }, (_, a) => [`${h} ${a}`, spotOf(h, a)] as const));
-    for (const [h, at] of [...spots, ['软木板', BOARD] as const]) {
+    for (const [h, at] of [...spots, ['留言板', BOARD] as const]) {
       const { left, top } = project(at);
       expect(left, h).toBeGreaterThan(2);
       expect(left, h).toBeLessThan(98);

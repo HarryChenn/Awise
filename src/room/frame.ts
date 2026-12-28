@@ -11,38 +11,51 @@ export const ASPECT = W / H;
 /** 眼睛的位置（z 从敞口算起），略高、略偏左，看得见地板和右墙 */
 export const EYE = { x: -0.35, y: H / 2 + 0.55, z: 7.2 };
 
+/** 三条竖线：床和窗、灶台和吊灯、门和钟，东西都对着它们摆 */
+export const BED = -1.6;
+export const MID = 0.12;
+export const DOORWAY = 1.4;
+
 /** 每件事摆在哪：热点、连线都用它。z 从房间正中算起 */
 export const PLACE: Record<Habit, [number, number, number]> = {
-  sleep: [1.4, 2.68, -1.55],
-  wake: [-0.93, 0.66, -1.28],
-  clean: [0.75, 0.12, 1.12],
-  cook: [0.08, 1.02, -1.25],
-  guests: [-0.1, 0.32, 0.4],
-  music: [-1.85, 0.5, 1.05],
-  pets: [-1.6, 0.68, 0.1],
-  share: [0.08, 1.78, -1.45],
-  smoke: [2.06, 1.62, -1.58],
-  drink: [0.08, 2.34, -1.45],
-  social: [1.4, 1.15, -1.58],
-  study: [1.98, 0.95, 0.05],
+  sleep: [DOORWAY, 2.74, -1.55],
+  wake: [-0.76, 0.6, -1.28],
+  clean: [1.3, 0.1, 1.12],
+  cook: [MID, 1.0, -1.25],
+  guests: [MID, 0.32, 0.44],
+  music: [-1.86, 0.5, 1.0],
+  pets: [BED + 0.08, 0.7, 0.1],
+  share: [MID, 1.62, -1.45],
+  smoke: [2.095, 1.5, -1.56],
+  drink: [MID, 2.17, -1.45],
+  social: [DOORWAY, 1.15, -1.6],
+  study: [W / 2 - 0.36, 0.95, 0.05],
 };
 
-/** 书桌上方的软木板，每条底线钉一张红纸条 */
-export const BOARD: [number, number, number] = [W / 2, 1.72, 0.08];
+/** 书桌上方的留言板，每条底线钉一张红纸条 */
+export const BOARD: [number, number, number] = [W / 2, 1.72, 0.05];
 
 /** 有几件事，不同的答案摆在不同的地方 */
 const ELSEWHERE: Partial<Record<Habit, Record<number, [number, number, number]>>> = {
-  music: { 0: [-1.9, 0.45, 1.02] },
-  pets: { 1: [-0.8, 0.1, 1.16], 2: [0.79, 1.5, -1.58], 3: [-0.86, 0.3, 1.12] },
-  smoke: { 0: [-0.98, 1.38, -1.5], 1: [-1.02, 1.5, -1.52] },
+  guests: { 0: [MID - 0.62, 0.16, 0.8] },
+  pets: { 1: [-1.12, 0.12, 1.14], 2: [-0.72, 1.78, -1.56], 3: [-1.12, 0.32, 1.14] },
+  smoke: { 0: [BED + 0.4, 1.46, -1.5], 1: [BED + 0.4, 1.58, -1.5] },
 };
 /** 这个答案对应的东西在哪 */
 export const spotOf = (h: Habit, answer: number) => ELSEWHERE[h]?.[answer] ?? PLACE[h];
 
+/** 号码标在哪：钟面、闹钟、耳机这些要看得清，号码让到旁边，别盖住 */
+const ASIDE: Partial<Record<Habit, [number, number]>> = { sleep: [0.31, -0.2], wake: [0.2, 0.17], music: [0, -0.3] };
+export function pinOf(h: Habit, answer: number): [number, number, number] {
+  const [x, y, z] = spotOf(h, answer);
+  const [dx, dy] = ASIDE[h] ?? [0, 0];
+  return [x + dx, y + dy, z];
+}
+
 /** 单看这件东西时放大几倍 */
 export const ZOOM: Record<Habit, number> = {
   sleep: 4.2, wake: 4.4, clean: 3.4, cook: 3.4, guests: 2.5, music: 3.4,
-  pets: 3.6, share: 3.8, smoke: 4.2, drink: 3.8, social: 2.3, study: 3.4,
+  pets: 3.6, share: 3.8, smoke: 4.2, drink: 4.1, social: 2.3, study: 3.4,
 };
 
 /** 房间里的一点落在画面的百分之几处。画面就是敞口那个平面，从眼睛连过去取交点 */

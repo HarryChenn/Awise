@@ -91,7 +91,9 @@ legacy-ios/    The 2022 SwiftUI code
 
 ## Look and feel
 
-Clearly the same hand as [PlaVin](https://github.com/HarryChenn/Vinyl_Player_Simulator) and [PoCow](https://github.com/HarryChenn/PoCow): white pages, near-black text, almost no borders, black round buttons, Geist with Noto Sans SC, lucide icons, and a realistic scene alongside. Theirs are a record player and a card table; this one is a building cut open. Red is reserved for things to talk about.
+Clearly the same hand as [PlaVin](https://github.com/HarryChenn/Vinyl_Player_Simulator) and [PoCow](https://github.com/HarryChenn/PoCow): white pages, near-black text, almost no borders, black round buttons, Geist with Noto Sans SC, lucide icons, and one big scene alongside. Theirs are a record player and a card table; this one is a building cut open. Red is reserved for things to talk about.
+
+The rooms are built like stage sets rather than copies of real ones. Each is painted a single colour, walls, floor and furniture alike, so the things in a contrasting colour are your answers. Shapes are kept to arches, cylinders and thick slabs.
 
 People who play music have PlaVin's turntable in their room, and people who host a lot have PoCow's cards on the table.
 

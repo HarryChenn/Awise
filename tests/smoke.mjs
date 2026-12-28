@@ -138,7 +138,8 @@ const visit = async (link) => {
   await b.getByRole('heading', { name: '几个人一起住' }).waitFor();
   await b.getByRole('button', { name: '4', exact: true }).click();
   await b.locator('.strip[data-n="4"]').first().click();
-  await b.getByRole('heading', { name: '每两个人' }).waitFor();
+  // 上一页的标题里也有「每两个人」这几个字，要一字不差才算翻过去了
+  await b.getByRole('heading', { name: '每两个人', exact: true }).waitFor();
   assert.equal(await b.locator('.duos li').count(), 6);
 
   await b.goto(`${base}#r=123`);
