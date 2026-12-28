@@ -4,7 +4,7 @@
 
 Answer twelve questions to furnish your room, then send the link to someone you might live with. They furnish theirs, the two rooms go side by side, and you can see how well you'd live together and what to talk about first.
 
-Site: https://harrychenn.github.io/Awise/ (live once this is merged to `main` and GitHub Pages is switched on)
+**Try it: https://harrychenn.github.io/Awise/**
 
 ![A building cut open, one room per person](public/share.jpg)
 
@@ -13,7 +13,7 @@ Site: https://harrychenn.github.io/Awise/ (live once this is merged to `main` an
 1. **Furnish the room.** Pick a name and a wall colour, then take one question at a time. Every answer puts something in the room: your bedtime sets the clock and the sky outside, a cat sleeps on the bed if you have one, and regular drinkers get a row of bottles.
 2. **Say how much it matters.** Mark each habit as *Whatever*, *Matters* or *Dealbreaker*.
 3. **Add the practical things.** Rent, move-in date, area and contact details are all optional.
-4. **Send the link.** Phones open the share sheet, computers copy it. The other person sees your room first, furnishes their own, sees the comparison and sends their link back.
+4. **Send the link.** Phones open the share sheet, computers copy it. If you change your room later, send the link again: old links keep the old answers. The other person sees your room first, furnishes their own, sees the comparison and sends their link back.
 
 On a phone you can add it to the home screen, where it opens like an app and works offline. The interface is in English and Chinese and follows your browser on the first visit.
 
@@ -22,7 +22,7 @@ On a phone you can add it to the home screen, where it opens like an app and wor
 ![Two rooms side by side with a 67% score; the four red numbers mark what to talk about](docs/compare.en.jpg)
 
 - Each person rates the other by what they care about: *Whatever* counts 0.2, *Matters* counts 1, *Dealbreaker* counts 3. The score is the geometric mean of the two ratings, so it leans towards whoever is less happy.
-- Hitting either person's dealbreaker caps the score at 49%.
+- Hitting either person's dealbreaker caps the score at 49%. Cooking and working at home rarely ruin a flat, so those two only count when the answers are at opposite ends.
 - 85% and up says "You’d get along". That line comes from the first version in 2022.
 - Smoking, drinking and pets only cost points when someone who does it meets someone who can't live with it. Two smokers don't lose points to each other.
 - Rent, dates and number of roommates stay out of the percentage. They are listed separately as matching or not.
@@ -59,7 +59,7 @@ npm run build    # static files in dist/
 npm run smoke    # after a build: two people go through the whole flow in a browser
 ```
 
-Every push is tested and built; only `main` is published. The first time, set Settings → Pages → Source to GitHub Actions.
+Every push is tested and built; only `main` is published. In a fork, first set Settings → Pages → Source to GitHub Actions.
 
 ```
 src/engine/    Questions, fit, link format, sample people (no UI, all tested)

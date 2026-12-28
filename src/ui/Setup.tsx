@@ -1,4 +1,4 @@
-import { CSSProperties, FormEvent, ReactNode, useId } from 'react';
+import { CSSProperties, FormEvent, ReactNode, useEffect, useId, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { BOTTOM_LINE, HABITS, optionCount } from '../engine/habits';
 import { CLASH_CAP } from '../engine/match';
@@ -9,17 +9,28 @@ import type { Key } from '../i18n/dict';
 import { PLACE, project } from '../room/frame';
 import { PAINTS } from '../room/paints';
 import { go } from '../route';
-import { editMe, setNext, useStore } from '../store';
-import { Front, IconBtn, usePage } from './bits';
+import { editMe, get, setNext, useStore } from '../store';
+import { Front, IconBtn } from './bits';
+import { resumeStep } from './Home';
 import { LiveRoom } from './LiveRoom';
 
 const LAST = 13;
 
 /** 第 0 步名字和墙漆，1–12 题，第 13 步实际的事。从「我的房间」点进来改的，改完就回去 */
-export function Setup({ step, edit }: { step: number; edit: boolean }) {
+export function Setup({ step: asked, edit }: { step: number; edit: boolean }) {
   const { t, lang } = useI18n();
   const { me, people, next } = useStore();
-  usePage(`${step}`);
+  // 前面有没答的就停在那一题，不然到了最后一步会点不动
+  const step = edit ? asked : Math.min(asked, resumeStep(me.name, me.answers));
+
+  // 改的时候边改边存；点左箭头是不改了，恢复原样。名字清空了就走开，也恢复，不然整间房都打不开
+  const [was] = useState(me);
+  useEffect(
+    () => () => {
+      if (edit && !get().me.name.trim()) editMe({ name: was.name });
+    },
+    [edit, was],
+  );
 
   const habit = HABITS[step - 1];
   const i = step - 1;
@@ -79,7 +90,13 @@ export function Setup({ step, edit }: { step: number; edit: boolean }) {
         {step === LAST && <LastStep />}
 
         <div className="move">
-          <IconBtn label={t('set.back')} onClick={() => go(edit ? 'room' : step ? `set/${step - 1}` : '')}>
+          <IconBtn
+            label={t(edit ? 'set.cancel' : 'set.back')}
+            onClick={() => {
+              if (edit) editMe(was);
+              go(edit ? 'room' : step ? `set/${step - 1}` : '');
+            }}
+          >
             <ArrowLeft />
           </IconBtn>
           <button className="start" disabled={!ok}>

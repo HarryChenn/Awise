@@ -19,6 +19,29 @@ export function parseRoute(hash: string): Route {
   return { at: 'home' };
 }
 
+/**
+ * 点进新的一页从头看，前进、后退回到离开时的位置。
+ * 每条历史记录写一个编号：换了地址却没有编号，就是新点进来的。
+ */
+const spots = new Map<number, number>();
+let here = 0;
+const mark = () => {
+  const old: unknown = history.state;
+  if (typeof old === 'number') here = old;
+  else history.replaceState((here = Date.now() + Math.random()), '');
+};
+if (typeof history !== 'undefined' && typeof addEventListener === 'function') {
+  history.scrollRestoration = 'manual';
+  mark();
+  // 比 React 先听到，这时页面还是旧的
+  addEventListener('hashchange', () => {
+    spots.set(here, scrollY);
+    mark();
+  });
+}
+/** 这一页该停在哪 */
+export const spot = () => spots.get(here) ?? 0;
+
 const read = () => (typeof location === 'undefined' ? '' : location.hash);
 export const useRoute = () =>
   parseRoute(

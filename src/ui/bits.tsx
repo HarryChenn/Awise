@@ -1,12 +1,13 @@
 import { AnchorHTMLAttributes, ButtonHTMLAttributes, CSSProperties, Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { BedDouble, LayoutGrid } from 'lucide-react';
-import { linkOf } from '../engine/link';
+import { encode, linkOf } from '../engine/link';
 import { isDone, Profile } from '../engine/profile';
 import { samples } from '../engine/samples';
 import { LangSwitch, useI18n } from '../i18n';
 import { PAINTS } from '../room/paints';
 import { useCover } from '../room/snap';
 import type { Look } from '../room/stage';
+import { load, save } from '../storage';
 import { useStore } from '../store';
 import { Mark } from './icons';
 
@@ -99,35 +100,30 @@ export const Dots = ({ words }: { words: string[] }) => (
   </p>
 );
 
-/** 换了一页就从头看，读屏也从标题读起 */
-export function usePage(key: string) {
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    scrollTo(0, 0);
-    document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
-  }, [key]);
-}
-
-export const myLink = (me: Profile) => linkOf(me, location.href);
+const SENT = 'awise-sent';
+const myLink = (me: Profile) => linkOf(me, location.href);
 
 /** 手机上弹系统的分享菜单，电脑上复制链接 */
 export function useShare(me: Profile) {
   const { t } = useI18n();
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  // 上次发出去的是什么样：房间改过以后，对方手里的链接还是旧的，要提醒再发一次
+  const [sent, setSent] = useState(() => load(SENT));
+  const code = encode(me);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   const sheet = typeof navigator !== 'undefined' && 'share' in navigator && matchMedia('(pointer: coarse)').matches;
 
+  const done = () => {
+    save(SENT, code);
+    setSent(code);
+  };
   const send = async () => {
     const url = myLink(me);
     if (sheet) {
       try {
         await navigator.share({ title: t('room.title', { name: me.name }), url });
-        return;
+        return done();
       } catch (e) {
         // 自己关掉菜单不算失败；别的原因就改成复制
         if ((e as Error).name === 'AbortError') return;
@@ -135,6 +131,7 @@ export function useShare(me: Profile) {
     }
     try {
       await navigator.clipboard.writeText(url);
+      done();
       setState('copied');
       clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setState('idle'), 2400);
@@ -142,5 +139,20 @@ export function useShare(me: Profile) {
       setState('failed');
     }
   };
-  return { send, sheet, copied: state === 'copied', failed: state === 'failed' };
+  return { send, sheet, copied: state === 'copied', failed: state === 'failed', stale: sent !== null && sent !== code };
+}
+
+/** 没复制上：把链接摆出来自己复制 */
+export function ByHand({ me }: { me: Profile }) {
+  const { t } = useI18n();
+  return (
+    <div className="by-hand">
+      <p className="note bad" role="status">
+        {t('room.copyFail')}
+      </p>
+      <label className="field">
+        <input readOnly value={myLink(me)} onFocus={(e) => e.target.select()} aria-label={t('home.paste')} />
+      </label>
+    </div>
+  );
 }

@@ -1,5 +1,5 @@
 # 每次推送都测试和构建；合并到默认分支（main）才发布到 GitHub Pages。
-# 首次使用：仓库 Settings → Pages → Source 选 “GitHub Actions”，没选的话 deploy 会失败。
+# 复制这个仓库自己用：先在 Settings → Pages 里把 Source 选成 “GitHub Actions”，没选的话 deploy 会失败。
 name: 网站
 on:
   push:

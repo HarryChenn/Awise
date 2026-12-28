@@ -1,4 +1,4 @@
-import { BOTTOM_LINE, FIT, Habit, HABITS, WEIGHTS } from './habits';
+import { BOTTOM_LINE, clashAt, FIT, Habit, HABITS, WEIGHTS } from './habits';
 import { Profile } from './profile';
 
 /** 碰到底线：再合得来，总分也不超过这个数 */
@@ -47,7 +47,7 @@ export function match(me: Profile, them: Profile): Match {
     const fit = FIT[habit][me.answers[i]][them.answers[i]];
     const [wm, wt] = [me.weights[i], them.weights[i]];
     const clash: Side[] = [];
-    if (fit <= 0.2) {
+    if (fit <= clashAt(habit)) {
       if (wm === BOTTOM_LINE) clash.push('me');
       if (wt === BOTTOM_LINE) clash.push('them');
     }
