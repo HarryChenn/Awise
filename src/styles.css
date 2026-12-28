@@ -30,6 +30,8 @@
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
+  /* 用键盘跳到的框，不被贴底的按钮挡住 */
+  scroll-padding-bottom: 7rem;
 }
 
 * {
@@ -230,7 +232,7 @@ strong, b {
 }
 
 .seg button {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 44px;
   min-height: 38px;
   padding: 0 1.1rem;
@@ -318,6 +320,13 @@ strong, b {
 .field input::placeholder {
   color: #8d8d89;
   opacity: 1;
+}
+
+/* iPhone 上字小于 16px，一点就把整页放大 */
+@media (pointer: coarse) {
+  .field input, .field select {
+    font-size: 16px;
+  }
 }
 
 .field .ic {
@@ -798,11 +807,17 @@ strong, b {
   font-size: 0.85rem;
 }
 
+/* 屏幕矮的时候贴在底上，不用每道题都滚下去找 */
 .move {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  margin-top: 1.6rem;
+  margin-top: 0.6rem;
+  padding: 1rem 0 calc(0.8rem + env(safe-area-inset-bottom));
+  background: linear-gradient(#fff0, #fff 0.9rem);
 }
 
 .move > .ic {
@@ -1057,6 +1072,11 @@ strong, b {
   letter-spacing: -0.04em;
 }
 
+/* 三位数，两边要留出空 */
+.score[data-full='true'] b {
+  font-size: 2.05em;
+}
+
 .score[data-clash='true'] {
   background: var(--red);
 }
@@ -1071,6 +1091,12 @@ strong, b {
 .verdict {
   max-width: 1180px;
   margin: 1.8rem auto 0;
+}
+
+.offs {
+  margin-top: 0.3rem;
+  color: var(--red);
+  font-weight: 500;
 }
 
 .columns {
@@ -1266,6 +1292,23 @@ strong, b {
     display: none;
   }
 
+  /* 答题时房间让出地方，题目和按钮要同一屏看得到；两边露出邻居 */
+  .front-live:has(.ask) .tower {
+    --wide: clamp(220px, (100vh - 480px) * 1.353, 100vw);
+    grid-template-columns: repeat(3, var(--wide));
+    justify-content: center;
+  }
+
+  @supports (height: 100svh) {
+    .front-live:has(.ask) .tower {
+      --wide: clamp(220px, (100svh - 480px) * 1.353, 100vw);
+    }
+  }
+
+  .front-live:has(.ask) .tower > .room:not(.live) {
+    display: block;
+  }
+
   .about {
     justify-self: start;
     max-width: 36rem;
@@ -1284,8 +1327,16 @@ strong, b {
     margin-top: 2rem;
   }
 
+  .front-live:has(.ask) .about {
+    padding-block: 0.7rem 0;
+  }
+
+  .ask-title {
+    line-height: 1.15;
+  }
+
   .choices {
-    margin-top: 0.6rem;
+    margin-top: 0.2rem;
   }
 
   .choices label {
@@ -1293,16 +1344,30 @@ strong, b {
     font-size: 1.15rem;
   }
 
-  .weigh {
-    margin-top: 0.8rem;
+  /* 五个选项的排紧一点，和四个的差不多高 */
+  .choices label:nth-child(5),
+  .choices label:has(~ label:nth-child(5)) {
+    min-height: 38px;
   }
 
+  .weigh {
+    margin-top: 0.1rem;
+  }
+
+  /* 按钮贴着底，这句话有没有都不会让它跳 */
   .weigh .note {
+    min-height: 0;
     margin-top: 0.3rem;
   }
 
   .move {
-    margin-top: 0.8rem;
+    margin: 0 calc(var(--edge) * -1);
+    padding: 0.7rem var(--edge) calc(0.6rem + env(safe-area-inset-bottom));
+  }
+
+  .move .go {
+    width: 56px;
+    height: 56px;
   }
 
   .page {

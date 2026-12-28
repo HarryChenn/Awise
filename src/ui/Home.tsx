@@ -23,7 +23,7 @@ export function Home({ bad = false }: { bad?: boolean }) {
 
   return (
     <Front>
-      <h1 className="title">
+      <h1 className="title" tabIndex={-1}>
         <Logo />
         {t('home.sub') && <small>{t('home.sub')}</small>}
       </h1>

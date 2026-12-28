@@ -10,7 +10,7 @@ import { factText } from '../i18n/format';
 import { PLACE, project } from '../room/frame';
 import { go } from '../route';
 import { claim, removePerson, setNext, useStore } from '../store';
-import { IconBtn, Nav, Room, usePage, useShare } from './bits';
+import { ByHand, IconBtn, Nav, Room, useShare } from './bits';
 import { resumeStep } from './Home';
 
 /** 房间里最多标几处 */
@@ -20,7 +20,6 @@ export function With({ id }: { id: string }) {
   const { t, lang } = useI18n();
   const { me, people } = useStore();
   const them = [...people, ...samples(lang)].find((p) => p.id === id);
-  usePage(id);
 
   if (!them)
     return (
@@ -101,6 +100,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
   const talk = m.rows.filter((r) => r.talk);
   const fine = m.rows.filter((r) => !r.talk);
   const list = facts(me, them);
+  const off = list.filter((f) => f.state === 'off').map((f) => t(`f.${f.key}` as Key));
 
   return (
     <main className="page">
@@ -124,6 +124,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
           {t(`with.${verdict(m)}`)}
         </h1>
         <p className="lead">{t('with.sides', { name: them.name, a: m.mine, b: m.theirs })}</p>
+        {off.length > 0 && <p className="offs">{t('with.offs', { list: off.join(lang === 'zh' ? '、' : ', ') })}</p>}
       </header>
 
       <div className="columns">
@@ -181,6 +182,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
               </button>
             </div>
           )}
+          {share.failed && <ByHand me={me} />}
           {isSample(them.id) && <p className="note under">{t('people.made')}</p>}
         </div>
       </div>
@@ -190,7 +192,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
 
 /** 两间房中间那面墙上的圆牌 */
 const Score = ({ m }: { m: Match }) => (
-  <p className="score" data-clash={m.clashes.length > 0}>
+  <p className="score" data-clash={m.clashes.length > 0} data-full={m.score === 100}>
     <b>{m.score}</b>%
   </p>
 );

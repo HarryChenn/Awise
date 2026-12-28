@@ -9,15 +9,29 @@ export function LiveRoom({ look, children }: { look: Look; children?: ReactNode 
   const stage = useRef<Stage | null>(null);
   const last = useRef(look);
   const [ready, setReady] = useState(false);
+  // 手机切到后台，系统可能把画布收走。收走了就换一块新的重画
+  const [round, setRound] = useState(0);
   last.current = look;
 
   useEffect(() => {
     let gone = false;
     let watch: ResizeObserver | undefined;
+    const el = canvas.current;
+    const lost = () => {
+      const again = () => {
+        if (document.hidden) return;
+        document.removeEventListener('visibilitychange', again);
+        if (gone || round > 4) return;
+        setReady(false);
+        setRound((n) => n + 1);
+      };
+      document.addEventListener('visibilitychange', again);
+      again();
+    };
+    el?.addEventListener('webglcontextlost', lost);
     (async () => {
       const { Stage, fontReady } = await import('../room/stage');
       await fontReady();
-      const el = canvas.current;
       if (gone || !el) return;
       const s = (stage.current = new Stage(el));
       const fit = () => {
@@ -35,20 +49,21 @@ export function LiveRoom({ look, children }: { look: Look; children?: ReactNode 
     });
     return () => {
       gone = true;
+      el?.removeEventListener('webglcontextlost', lost);
       watch?.disconnect();
       stage.current?.dispose();
       stage.current = null;
     };
-  }, []);
+  }, [round]);
 
   const key = `${look.id}/${look.paint}/${look.answers.join()}`;
   useEffect(() => {
-    stage.current?.show(last.current);
+    stage.current?.show(last.current, !matchMedia('(prefers-reduced-motion: reduce)').matches);
   }, [key]);
 
   return (
     <div className="room live" data-ready={ready} style={{ '--wall': PAINTS[look.paint].wall } as CSSProperties}>
-      <canvas ref={canvas} />
+      <canvas key={round} ref={canvas} />
       {children}
     </div>
   );

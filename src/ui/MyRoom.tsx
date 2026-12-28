@@ -6,7 +6,7 @@ import type { Key } from '../i18n/dict';
 import { factText } from '../i18n/format';
 import { PLACE, project } from '../room/frame';
 import { useStore } from '../store';
-import { Dots, Front, myLink, usePage, useShare } from './bits';
+import { ByHand, Dots, Front, useShare } from './bits';
 import { LiveRoom } from './LiveRoom';
 
 const FACTS: FactKey[] = ['budget', 'movein', 'mates', 'area', 'year', 'gender'];
@@ -15,7 +15,6 @@ export function MyRoom() {
   const { t, lang } = useI18n();
   const { me } = useStore();
   const share = useShare(me);
-  usePage('room');
 
   return (
     <Front
@@ -41,15 +40,8 @@ export function MyRoom() {
         <span className="go">{share.copied ? <Check /> : share.sheet ? <Share /> : <Copy />}</span>
         <span aria-live="polite">{t(share.copied ? 'room.copied' : share.sheet ? 'room.share' : 'room.copy')}</span>
       </button>
-      {share.failed && (
-        <div className="by-hand">
-          <p className="note bad">{t('room.copyFail')}</p>
-          <label className="field">
-            <input readOnly value={myLink(me)} onFocus={(e) => e.target.select()} aria-label={t('home.paste')} />
-          </label>
-        </div>
-      )}
-      <p className="note under">{t('room.note')}</p>
+      {share.failed && <ByHand me={me} />}
+      <p className="note under">{t(share.stale ? 'room.stale' : 'room.note')}</p>
       <a className="text strong" href="#/people">
         {t('room.others')}
         <ArrowRight />

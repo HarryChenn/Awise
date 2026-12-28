@@ -63,12 +63,24 @@ const flow = async () => {
   const link = await a.evaluate(() => navigator.clipboard.readText());
   assert.match(link, /#r=1/);
 
-  // 刷新以后还在；从单子上改一题，改完回到房间
+  // 点左箭头是不改了；名字清空了走开，也不会丢掉整间房
+  await a.getByRole('link', { name: /改做饭: 一周几次/ }).click();
+  await a.getByText('基本点外卖').click();
+  await a.getByRole('button', { name: '不改了' }).click();
+  await a.getByRole('link', { name: /改做饭: 一周几次/ }).waitFor();
+  await a.getByRole('link', { name: '改名字、墙漆' }).click();
+  await a.getByLabel('名字').fill('');
+  await a.goBack();
+  await a.getByRole('heading', { name: '阿甲的房间' }).waitFor();
+  assert.equal(await a.getByText('房间改过了').count(), 0);
+
+  // 刷新以后还在；从单子上改一题，改完回到房间，提醒链接旧了
   await a.reload();
   await a.getByRole('link', { name: /改做饭/ }).click();
   await a.getByText('几乎每天').click();
   await a.getByRole('button', { name: '好了' }).click();
   await a.getByRole('link', { name: /改做饭: 几乎每天/ }).waitFor();
+  await a.getByText('房间改过了').waitFor();
 
   await a.close();
   say('甲改了一题');
@@ -82,6 +94,7 @@ const flow = async () => {
   await b.getByRole('heading', { name: '碰到底线了' }).waitFor();
   assert.ok((await b.locator('.talk').innerText()).includes('抽烟'));
   await b.getByText('wx-阿甲').waitFor();
+  assert.equal(await b.evaluate(() => scrollY), 0, '换了一页没有从头看');
   await b.waitForSelector('.floor img >> nth=1', { timeout: 40000 });
   await b.screenshot({ path: `${OUT}/compare.png` });
   say('乙看到了比较');
@@ -107,8 +120,40 @@ const look = async (size, tag, locale) => {
     await page.waitForTimeout(700);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(over <= 0, `${tag} ${at || '首页'} 横向溢出 ${over}px`);
+    if (/^(set|edit)/.test(at)) {
+      const under = await page.evaluate(() => document.querySelector('.move .go').getBoundingClientRect().bottom - innerHeight);
+      assert.ok(under <= 0, `${tag} ${at} 的按钮在屏幕下面 ${under}px，要滚才看得到`);
+    }
     await page.screenshot({ path: `${OUT}/${tag}-${at.replace('/', '-') || 'home'}.png` });
   }
+  await page.close();
+};
+
+/** 列表翻到一半点进去，从头看；退回来还在原处。系统收走画布，自己会重画 */
+const back = async () => {
+  const page = await open({ width: 390, height: 844 });
+  await page.goto(`${base}#/people`);
+  await page.locator('.crates img').last().waitFor();
+  const from = await page.evaluate(() => {
+    scrollTo(0, 300);
+    const y = scrollY;
+    document.querySelectorAll('.crates a')[5].click();
+    return y;
+  });
+  assert.ok(from > 100);
+  await page.locator('.visit').waitFor();
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await page.goBack();
+  await page.locator('.crates').waitFor();
+  assert.equal(await page.evaluate(() => scrollY), from, '退回来没回到原处');
+
+  await page.goto(`${base}#/set/0`);
+  await page.waitForSelector('.live[data-ready=true]');
+  await page.evaluate(() => {
+    window.old = document.querySelector('.live canvas');
+    window.old.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+  });
+  await page.waitForFunction(() => document.querySelector('.live[data-ready=true] canvas') && document.querySelector('.live canvas') !== window.old);
   await page.close();
 };
 
@@ -138,8 +183,9 @@ try {
   const lines = {
     流程: flow,
     断网: offline,
+    来回: back,
     电脑: () => look({ width: 1280, height: 800 }, 'desk', 'en-US'),
-    手机: () => look({ width: 360, height: 740 }, 'phone', 'en-US'),
+    手机: () => look({ width: 360, height: 640 }, 'phone', 'en-US'),
   };
   const only = process.argv.slice(2);
   let bad = 0;
