@@ -1,0 +1,86 @@
+import { HABITS, optionCount } from './habits';
+import { CURRENCIES, NAME_MAX, PAINT_COUNT, Profile, TEXT_MAX } from './profile';
+
+/**
+ * 房间 ↔ 链接里那串字。整间房都写在 # 后面，浏览器不会把它发给服务器。
+ *
+ *   1 xxxxx aaaaaaaaaaaa pcmgsy . 预算 . 搬入日 . 名字/地点/联系方式
+ *   │   │        │         └ 墙漆、货币、室友数、性别、只和同性、年级
+ *   │   │        └ 十二题，每题一位三十六进制：答案 × 3 + 在意程度
+ *   │   └ id
+ *   └ 格式版本
+ */
+const SHAPE = /1([0-9a-z]{5})([0-9a-e]{12})([0-9]{6})\.([0-9a-z]{0,5})\.([0-9a-z]{0,4})\.([\w-]*)/;
+
+const toB64 = (s: string) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(s)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+
+const fromB64 = (s: string) =>
+  new TextDecoder('utf-8', { fatal: true }).decode(
+    Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)),
+  );
+
+/** 去掉控制字符和首尾空白，按字数截断（不把一个表情切成两半） */
+export const tidy = (s: string, max: number) =>
+  [...s.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim()].slice(0, max).join('');
+
+const num = (n: number | null) => (n === null ? '' : n.toString(36));
+
+export function encode(p: Profile): string {
+  const habits = p.answers.map((a, i) => (a * 3 + p.weights[i]).toString(36)).join('');
+  const bits = [p.paint, p.currency, p.mates ?? 0, p.gender, p.sameGender ? 1 : 0, p.year].join('');
+  const text = [tidy(p.name, NAME_MAX), tidy(p.area, TEXT_MAX), tidy(p.contact, TEXT_MAX)];
+  return `1${p.id}${habits}${bits}.${num(p.budget)}.${num(p.movein)}.${toB64(text.join('\n'))}`;
+}
+
+/** 链接是别人给的，每一位都要查；有一处不对就当没有 */
+export function decode(code: string): Profile | null {
+  const m = SHAPE.exec(code);
+  if (!m || m[0] !== code) return null;
+  const [, id, habits, bits, budget, movein, text] = m;
+
+  const cells = [...habits].map((c) => parseInt(c, 36));
+  const answers = cells.map((c) => Math.floor(c / 3));
+  if (answers.some((a, i) => a >= optionCount(HABITS[i]))) return null;
+
+  const [paint, currency, mates, gender, same, year] = [...bits].map(Number);
+  if (paint >= PAINT_COUNT || currency >= CURRENCIES.length) return null;
+  if (mates > 4 || gender > 3 || same > 1 || year > 6) return null;
+
+  let parts: string[];
+  try {
+    parts = fromB64(text).split('\n');
+  } catch {
+    return null;
+  }
+  const name = tidy(parts[0] ?? '', NAME_MAX);
+  if (parts.length !== 3 || !name) return null;
+
+  return {
+    id,
+    name,
+    paint,
+    answers,
+    weights: cells.map((c) => c % 3),
+    budget: budget ? parseInt(budget, 36) : null,
+    currency,
+    movein: movein ? parseInt(movein, 36) : null,
+    mates: mates || null,
+    gender,
+    sameGender: same === 1,
+    year,
+    area: tidy(parts[1], TEXT_MAX),
+    contact: tidy(parts[2], TEXT_MAX),
+  };
+}
+
+/** 从粘贴的一整段话里把房间找出来：微信里转发常常带着别的字 */
+export function findRoom(text: string): Profile | null {
+  const m = SHAPE.exec(text);
+  return m && decode(m[0]);
+}
+
+export const linkOf = (p: Profile, base: string) => `${base.split('#')[0]}#r=${encode(p)}`;

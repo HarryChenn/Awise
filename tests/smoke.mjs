@@ -1,0 +1,165 @@
+/**
+ * 浏览器冒烟：先 npm run build，再 npm run smoke。要有 playwright（全局装的也行）。
+ * 两个人从头走一遍：甲布置好、复制链接；乙打开链接、布置、看到两间房的比较。
+ * 另外每一页都在电脑和手机宽度下看一眼，不许横向溢出、不许报错。截图写到 $SMOKE_OUT（默认 .smoke）。
+ * 只跑其中几条：npm run smoke -- 断网 手机
+ */
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { preview } from 'vite';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const OUT = process.env.SMOKE_OUT ?? '.smoke';
+mkdirSync(OUT, { recursive: true });
+const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
+const base = server.resolvedUrls.local[0];
+// 没有显卡时每个浏览器只有一条线在画，几件事各开各的才能同时走
+const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const browsers = [];
+const errors = [];
+
+async function open(size, locale = 'zh-CN') {
+  const browser = await chromium.launch({ args });
+  browsers.push(browser);
+  const ctx = await browser.newContext({ viewport: size, locale, permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  return page;
+}
+
+/** 从名字填到最后一步。picks 是十二题各选第几个 */
+async function furnish(page, name, picks) {
+  await page.getByLabel('名字').fill(name);
+  await page.getByRole('radio', { name: '第 3 种墙漆' }).check();
+  await page.getByRole('button', { name: '下一题' }).click();
+  for (const [i, k] of picks.entries()) {
+    await page.getByText(`第 ${i + 1} 题，共 12 题`).waitFor();
+    const next = page.getByRole('button', { name: '下一题' });
+    assert.equal(await next.isDisabled(), true, `第 ${i + 1} 题没答就能往下走`);
+    await page.locator('.choices label').nth(k).click();
+    if (i === 8) await page.getByRole('button', { name: '底线' }).click();
+    await next.click();
+  }
+  await page.getByLabel('房租最多').fill('1000');
+  await page.getByLabel('联系方式').fill(`wx-${name}`);
+  await page.getByRole('button', { name: '好了' }).click();
+}
+
+const t0 = Date.now();
+const say = (what) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s`.padStart(5), what);
+
+const flow = async () => {
+  const a = await open({ width: 1280, height: 800 });
+  await a.goto(base);
+  await a.getByRole('link', { name: '布置我的房间' }).click();
+  await furnish(a, '阿甲', [1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1]);
+  await a.getByRole('heading', { name: '阿甲的房间' }).waitFor();
+  await a.waitForSelector('.live[data-ready=true]');
+  await a.getByRole('button', { name: '复制我的链接' }).click();
+  await a.getByText('复制好了').waitFor();
+  say('甲布置好了，链接复制到了');
+  const link = await a.evaluate(() => navigator.clipboard.readText());
+  assert.match(link, /#r=1/);
+
+  // 刷新以后还在；从单子上改一题，改完回到房间
+  await a.reload();
+  await a.getByRole('link', { name: /改做饭/ }).click();
+  await a.getByText('几乎每天').click();
+  await a.getByRole('button', { name: '好了' }).click();
+  await a.getByRole('link', { name: /改做饭: 几乎每天/ }).waitFor();
+
+  await a.close();
+  say('甲改了一题');
+
+  const b = await open({ width: 390, height: 844 });
+  await b.goto(link);
+  await b.getByRole('heading', { name: '阿甲的房间' }).waitFor();
+  await b.screenshot({ path: `${OUT}/visit.png` });
+  await b.getByRole('button', { name: '布置我的房间' }).click();
+  await furnish(b, '小乙', [4, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1]);
+  await b.getByRole('heading', { name: '碰到底线了' }).waitFor();
+  assert.ok((await b.locator('.talk').innerText()).includes('抽烟'));
+  await b.getByText('wx-阿甲').waitFor();
+  await b.waitForSelector('.floor img >> nth=1', { timeout: 40000 });
+  await b.screenshot({ path: `${OUT}/compare.png` });
+  say('乙看到了比较');
+
+  await b.getByRole('button', { name: '移走这间房' }).click();
+  await b.getByText('示例房间').waitFor();
+  assert.equal(await b.getByText('阿甲').count(), 0);
+
+  await b.goto(`${base}#r=123`);
+  await b.getByText('没认出来').waitFor();
+};
+
+const look = async (size, tag, locale) => {
+  const page = await open(size, locale);
+  await page.addInitScript(() => {
+    localStorage.setItem('awise-me', JSON.stringify({
+      id: 'aaaaa', name: 'WWWWWWWWWWWW', paint: 1, answers: [2, 2, 1, 1, 1, 2, 0, 1, 3, 3, 1, 1], weights: [2, 1, 1, 0, 1, 1, 1, 1, 2, 1, 0, 1],
+      budget: 999999, currency: 0, movein: 2770, mates: 4, gender: 2, sameGender: true, year: 5, area: 'W'.repeat(40), contact: 'w'.repeat(40),
+    }));
+  });
+  for (const at of ['', 'set/0', 'set/9', 'edit/13', 'room', 'people', 'with/smp02', 'with/nope']) {
+    await page.goto(`${base}#/${at}`);
+    await page.waitForTimeout(700);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(over <= 0, `${tag} ${at || '首页'} 横向溢出 ${over}px`);
+    await page.screenshot({ path: `${OUT}/${tag}-${at.replace('/', '-') || 'home'}.png` });
+  }
+  await page.close();
+};
+
+/** 头一次打开以后就断网：首页、布置、示例都要还在 */
+const offline = async () => {
+  const page = await open({ width: 390, height: 844 });
+  await page.goto(base);
+  // 示例封面排在最后存，八张都在就是存完了
+  await page.evaluate(async () => {
+    for (;;) {
+      const box = await caches.open('awise-1');
+      const urls = (await box.keys()).map((r) => r.url);
+      if (urls.some((u) => u.includes('/assets/stage-')) && urls.filter((u) => u.includes('/covers/')).length === 8) return;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  });
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.getByRole('link', { name: '布置我的房间' }).click();
+  await page.waitForSelector('.live[data-ready=true]');
+  await page.goto(`${base}#/people`);
+  await page.waitForFunction(() => document.images.length === 8 && [...document.images].every((i) => i.complete && i.naturalWidth));
+  await page.close();
+};
+
+try {
+  const lines = {
+    流程: flow,
+    断网: offline,
+    电脑: () => look({ width: 1280, height: 800 }, 'desk', 'en-US'),
+    手机: () => look({ width: 360, height: 740 }, 'phone', 'en-US'),
+  };
+  const only = process.argv.slice(2);
+  let bad = 0;
+  await Promise.all(
+    Object.entries(lines)
+      .filter(([name]) => !only.length || only.includes(name))
+      .map(([name, run]) =>
+        run().then(
+          () => say(`${name}：通过`),
+          (e) => {
+            bad++;
+            say(`${name}：没过\n${e.stack}`);
+          },
+        ),
+      ),
+  );
+  assert.equal(bad, 0);
+  assert.deepEqual(errors, []);
+  console.log('冒烟通过，截图在', OUT);
+} finally {
+  await Promise.all(browsers.map((b) => b.close()));
+  await server.close();
+}
