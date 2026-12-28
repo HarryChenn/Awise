@@ -1,36 +1,87 @@
 # Awise
 
-- [Awise](#awise)
-  - [What is Awise](#what-is-awise)
-  - [Introduction](#introduction)
-  - [Vision Statement](#vision-statement)
-  - [Elecator Pitch](#elevator-pitch)
-  - [Business Value](#business-value)
-  - [Customers and Users](#customers-and-users)
+**English** · [中文](README.zh-CN.md)
 
-## What is Awise
+Answer twelve questions to furnish your room, then send the link to someone you might live with. They furnish theirs, the two rooms go side by side, and you can see how well you'd live together and what to talk about first.
 
-Awise is an iOS app that helps off-campus students find perfect roommates through preference tests and matching algorithms. Awise is committed to bringing outstanding housing experience for Emory students.
+Site: https://harrychenn.github.io/Awise/ (live once this is merged to `main` and GitHub Pages is switched on)
 
-## Introduction
+![A building cut open, one room per person](public/share.jpg)
 
-After the covid pandemic, the number of interactions between people decreased significantly. As we are heading towards the end of the pandemic, people are returning to campus as the classes switched from online to in-person. It is true that the freshman and sophomore will have no hardships in finding roommates to live with as they live on campus and the roommates will be auto-assigned if he or she does not have a preference. But for the case of juniors and seniors and even grad students, it is hard to find roommates to live with as they have to know each other in order to find a roommate. Sharing the house with the roommate became more appealing as the rent price went through the roof. Sharing an apartment can not only lower the cost of the rent but also can act as a positive factor as sometimes students might be overwhelmed with the course work and need time off by speaking with their friends and in this case roommates. 
+## How it works
 
-So our team “Awise” had come up with an idea to create a platform where users can put their roommate preferences. Just to give a brief introduction of the features that our product is aiming is first through user authentication, our platform can determine whether the student is actually enrolled in Emory or not. Then after this authentication process, there is a filter that users can input, for example, a personality test, a number of roommates, age, gender, amount of rent users are willing to pay and etc. After the process of screening, the user will be matched with another user based on the preference he or she had input. The metrics that our platform is going to use are if both users have more than 85% of the match. Based on the psychological study conducted, researchers claimed that there is a high possibility that two people will have a good relationship if he or she has a more than 75% of common grounds. 
+1. **Furnish the room.** Pick a name and a wall colour, then take one question at a time. Every answer puts something in the room: your bedtime sets the clock and the sky outside, a cat sleeps on the bed if you have one, and regular drinkers get a row of bottles.
+2. **Say how much it matters.** Mark each habit as *Whatever*, *Matters* or *Dealbreaker*.
+3. **Add the practical things.** Rent, move-in date, area and contact details are all optional.
+4. **Send the link.** Phones open the share sheet, computers copy it. The other person sees your room first, furnishes their own, sees the comparison and sends their link back.
 
-To conclude, through our “Awise” platform, we will provide a service that decreases the amount of time spent on finding a roommate. It will not only decrease the effort in finding a roommate but at the same time, it will increase the likelihood for the users to find a roommate he or she likes. 
+On a phone you can add it to the home screen, where it opens like an app and works offline. The interface is in English and Chinese and follows your browser on the first visit.
 
-## Vision Statement
-A good life quality starts with having a comfortable home to live in.
+## How the score works
 
-## Elevator Pitch
-Awise will save time for students in the roommate searching process by having them 
-post their information like preference and schedules, and the system will match the 
-users with similar demands. We believe Awise can relief the pressure of finding roommates and reduce the searching time cost by one or two hours per day.
+![Two rooms side by side with a 67% score; the four red numbers mark what to talk about](docs/compare.en.jpg)
 
-## Business Value
-This project fills the gap where off-campus students had difficulty in finding desired roommates. It will reduce the amount of time for Emory students who are willing to live off-campus spend on finding suitable roommates. It has the ability to save 11% of the time spent by students.
+- Each person rates the other by what they care about: *Whatever* counts 0.2, *Matters* counts 1, *Dealbreaker* counts 3. The score is the geometric mean of the two ratings, so it leans towards whoever is less happy.
+- Hitting either person's dealbreaker caps the score at 49%.
+- 85% and up says "You’d get along". That line comes from the first version in 2022.
+- Smoking, drinking and pets only cost points when someone who does it meets someone who can't live with it. Two smokers don't lose points to each other.
+- Rent, dates and number of roommates stay out of the percentage. They are listed separately as matching or not.
 
-## Customers and Users
-The customer for this project is the junior, senior, and graduate students who are 
-supposed to live off-campus.
+How well each pair of answers fits is written in the `FIT` tables in `src/engine/habits.ts`. The numbers are common-sense choices and have not been calibrated against real roommates.
+
+## Where your answers go
+
+They stay in your browser. When you share, they are written after the `#` in the link, a part browsers never send to a server. There are no accounts and there is no backend. Anyone who has the link can read what's in it, contact details included, so send it only to people you might live with.
+
+The eight sample rooms are made up, and the site says so.
+
+## The first version
+
+Awise started in autumn 2022 as an iOS app that helped Emory students find off-campus roommates. It was written in SwiftUI by liu zhenke, Harry Chen, LinXuanYang, Tangyi Qian and others. The original code is kept unchanged in [`legacy-ios/`](legacy-ios) and the new version doesn't use it.
+
+| | iOS app, 2022 | Website, now |
+| :-- | :-- | :-- |
+| Getting in | Install, sign up with a school email | Open a link |
+| Questions | 31, most answered with a number from 1 to 10 | 12, each a plain sentence plus how much it matters |
+| Result | One number, lower is better | A percentage, higher is better, plus what to talk about |
+| Matches with | Everyone registered on the server | People who have swapped links |
+| Server | Needed | None |
+
+The first version could match strangers automatically and this one can't. That would need a server holding everyone's answers and a check on school emails.
+
+## Development
+
+```bash
+npm install
+npm run dev      # open the printed local address
+npm test         # engine, copy and interface tests
+npm run build    # static files in dist/
+npm run smoke    # after a build: two people go through the whole flow in a browser
+```
+
+Every push is tested and built; only `main` is published. The first time, set Settings → Pages → Source to GitHub Actions.
+
+```
+src/engine/    Questions, fit, link format, sample people (no UI, all tested)
+  habits.ts    The twelve habits and how well each pair of answers fits
+  match.ts     Score, dealbreakers, what to talk about, practical things
+  link.ts      Room ↔ link
+src/room/      The 3D room (three.js)
+  furnish.ts   The object behind each answer
+  stage.ts     Lighting, camera, soft shadows
+  snap.ts      Draws covers for rooms people send you
+src/ui/        React pages
+src/styles.css All styles; the visual rules are written at the top
+src/i18n/      English and Chinese copy (en is the source of keys, zh is type-checked against it)
+src/fonts/     Subset fonts from tools/font.py; rerun it when the copy gains new characters
+tools/         Sample covers (npm run covers), share image (npm run share) and fonts
+legacy-ios/    The 2022 SwiftUI code
+```
+
+## Look and feel
+
+Clearly the same hand as [PlaVin](https://github.com/HarryChenn/Vinyl_Player_Simulator) and [PoCow](https://github.com/HarryChenn/PoCow): white pages, near-black text, almost no borders, black round buttons, Geist with Noto Sans SC, lucide icons, and a realistic scene alongside. Theirs are a record player and a card table; this one is a building cut open. Red is reserved for things to talk about.
+
+People who play music have PlaVin's turntable in their room, and people who host a lot have PoCow's cards on the table.
+
+Animations are skipped when the system asks for reduced motion. Licences for the bundled fonts and libraries ship as `licenses.txt`.
