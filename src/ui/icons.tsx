@@ -1,11 +1,11 @@
-import { DOOR, FRAME, KNOB, LETTERS, MARK, S, WORD_W } from './logo';
+import { FLIP, HALF, LETTERS, MARK, S, STROKE, WORD_W } from './logo';
 
-/** 标志：开着门的一间房 */
+/** 标志：两半房子合成一个屋顶，中间是门 */
 export function Mark() {
   return (
-    <svg className="mark" viewBox={`0 0 ${MARK.w} ${MARK.h}`} strokeWidth={MARK.round} strokeLinejoin="round" fillRule="evenodd" aria-hidden="true">
-      <path className="mark-door" d={DOOR} />
-      <path className="mark-frame" d={FRAME} />
+    <svg className="mark" viewBox={`0 0 ${MARK.w} ${MARK.h}`} aria-hidden="true">
+      <path className="mark-blue" d={HALF} />
+      <path className="mark-ink" d={HALF} transform={FLIP} />
     </svg>
   );
 }
@@ -15,8 +15,7 @@ export function Logo() {
   return (
     <svg className="logo" viewBox={`0 0 ${WORD_W} 100`} role="img" aria-label="Awise">
       <path d={LETTERS.join('')} />
-      <path className="logo-s" d={S} />
-      <circle className="logo-knob" cx={KNOB.x} cy={KNOB.y} r={KNOB.r} />
+      <path className="logo-s" d={S} strokeWidth={STROKE} />
     </svg>
   );
 }

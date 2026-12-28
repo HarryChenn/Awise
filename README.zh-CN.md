@@ -1,7 +1,7 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg" />
-    <img src="docs/logo.svg" alt="Awise 找室友" height="72" />
+    <img src="docs/logo.svg" alt="Awise 找室友" height="64" />
   </picture>
 </h1>
 
