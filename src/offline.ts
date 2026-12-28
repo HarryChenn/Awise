@@ -17,4 +17,7 @@ export async function keepOffline() {
     .map((u) => new URL(u, location.href))
     .filter((u) => u.href.startsWith(location.origin) && !u.pathname.endsWith('/sw.js'));
   for (const { href } of urls) if (!(await box.match(href, { ignoreVary: true }))) await box.add(href);
+  // 发布过新版：旧版的脚本和样式不再有人用
+  const now = new Set(urls.map((u) => u.href));
+  for (const old of await box.keys()) if (/\/assets\/.*\.(js|css)$/.test(old.url) && !now.has(old.url)) await box.delete(old);
 }

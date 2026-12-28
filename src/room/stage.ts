@@ -280,7 +280,7 @@ export class Stage {
         // 还没答时门关着
         const leaf = (make ?? FURNISH.social[2])({ door: number, coat: seed });
         const to = make ? leaf.rotation.y : 0;
-        this.swing = { from: move && !other ? this.angle(t) : to, to, start: t };
+        this.swing = { from: move && !other ? this.angle(t) : to, to, start: move ? t : -1e9 };
         leaf.name = 'door';
         root.add(leaf);
       } else if (make) {
@@ -414,7 +414,8 @@ export class Stage {
       if (this.slow === 3) this.samples = Math.max(4, Math.min(this.samples, Math.round(1200 / (t - last))));
       last = t;
       const more = this.frame(t);
-      this.present();
+      // 停下来以后，头几帧的影子还没磨匀，先留着动的时候最后那一张，免得闪
+      if (this.count === 1 || this.count > 10 || !more) this.present();
       if (more) this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
@@ -431,7 +432,6 @@ export class Stage {
   /** 一口气画完，拿来拍照。每画几帧让出一次，不卡住页面 */
   async still(look: Look, batch = 6, draft?: (b: Blob) => void): Promise<Blob | null> {
     this.show(look, false);
-    this.swing.start = -1e9;
     this.count = 1;
     let samples = this.samples;
     const t0 = performance.now();

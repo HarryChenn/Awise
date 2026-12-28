@@ -61,6 +61,12 @@ export const FIT: Record<Habit, number[][]> = {
   study: byGap(4, [1, 0.95, 0.75, 0.55]),
 };
 
+/**
+ * 合得来到什么地步算碰到底线。多数事是 0.2 以下；
+ * 做饭、学习差到头也还有五六成，那就差到头才算，不然标了底线也永远碰不到。
+ */
+export const clashAt = (h: Habit) => Math.max(0.2, Math.min(...FIT[h].flat()));
+
 /** 每件事有几个选项 */
 export const optionCount = (h: Habit) => FIT[h].length;
 

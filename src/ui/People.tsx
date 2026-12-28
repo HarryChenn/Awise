@@ -4,15 +4,14 @@ import { samples } from '../engine/samples';
 import { useI18n } from '../i18n';
 import { factText } from '../i18n/format';
 import { useStore } from '../store';
-import { Nav, Room, usePage } from './bits';
+import { Nav, Room } from './bits';
 import { PasteLink } from './Home';
 
 /** 别人的房间，像唱片封面那样排开；自己布置好了就按合得来的程度排 */
 export function People() {
-  const { t } = useI18n();
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   const { people } = useStore();
-  usePage('people');
+  const Samples = people.length ? 'h2' : 'h1';
   return (
     <main className="page">
       <Nav at="people" name />
@@ -26,10 +25,10 @@ export function People() {
         </section>
       )}
       <section>
-        <h2 className="count-title">
+        <Samples className="count-title" tabIndex={-1}>
           {t('people.samples')}
           <small>{t('people.made')}</small>
-        </h2>
+        </Samples>
         <Grid list={samples(lang)} />
       </section>
     </main>
