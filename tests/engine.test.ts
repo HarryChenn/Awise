@@ -74,6 +74,20 @@ describe('配对', () => {
     expect(match(them, me).rows[0].clash).toEqual(['them']);
   });
 
+  it('每件事标成底线都真的碰得到，碰到的也一定列进要谈的', () => {
+    HABITS.forEach((h, i) => {
+      const hits = FIT[h].flatMap((row, a) =>
+        row.map((_, b) => {
+          const p = person({ answers: HABITS.map((_, k) => (k === i ? a : 1)), weights: HABITS.map((_, k) => (k === i ? 2 : 1)) });
+          const q = person({ answers: HABITS.map((_, k) => (k === i ? b : 1)) });
+          return match(p, q).rows.find((r) => r.habit === h)!;
+        }),
+      );
+      expect(hits.some((r) => r.clash.length > 0), h).toBe(true);
+      for (const r of hits) if (r.clash.length) expect(r.talk, h).toBe(true);
+    });
+  });
+
   it('两个人都随便的事，差得再远也不用谈', () => {
     const a = set(set(person(), 'answers', { study: 0, guests: 0 }), 'weights', { study: 0, guests: 0 });
     const b = set(set(person(), 'answers', { study: 3, guests: 3 }), 'weights', { study: 0, guests: 0 });
