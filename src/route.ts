@@ -7,14 +7,20 @@ export type Route =
   | { at: 'room' }
   | { at: 'people' }
   | { at: 'with'; id: string }
+  | { at: 'house'; ids: string[] }
   | { at: 'open'; code: string };
+
+/** 布置的最后一步：0 名字，1–12 题，13 哪几件最要紧，14 实际的事 */
+export const PICK = 13;
+export const LAST = 14;
 
 export function parseRoute(hash: string): Route {
   const h = hash.replace(/^#\/?/, '');
   if (h.startsWith('r=')) return { at: 'open', code: h.slice(2) };
   const [at, arg = ''] = h.split('/');
-  if (at === 'set' || at === 'edit') return { at, step: Math.min(13, Math.max(0, parseInt(arg, 10) || 0)) };
+  if (at === 'set' || at === 'edit') return { at, step: Math.min(LAST, Math.max(0, parseInt(arg, 10) || 0)) };
   if (at === 'with' && arg) return { at, id: arg };
+  if (at === 'house' && arg) return { at, ids: arg.split('+') };
   if (at === 'room' || at === 'people') return { at };
   return { at: 'home' };
 }

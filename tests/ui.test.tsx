@@ -8,10 +8,10 @@ import { encode } from '../src/engine/link';
 import { blank, PAINT_COUNT, Profile } from '../src/engine/profile';
 import { en, Key, zh } from '../src/i18n/dict';
 import { I18nProvider, translate } from '../src/i18n';
-import { D, H, PLACE, project, W } from '../src/room/frame';
+import { BOARD, D, H, project, spotOf, W } from '../src/room/frame';
 import { PAINTS } from '../src/room/paints';
 import { DOOR, LETTERS, ROOM } from '../src/ui/logo';
-import { parseRoute } from '../src/route';
+import { LAST, parseRoute, PICK } from '../src/route';
 
 // 纯 node 环境（无 jsdom）：补上组件一渲染就要用的那几样，effect 在 SSR 下不执行
 const box = new Map<string, string>();
@@ -48,9 +48,9 @@ describe('文案', () => {
     }
   });
 
-  it('每道题、每个选项、每条建议都有字，也没有多出来的', () => {
-    const want = HABITS.flatMap((h) => [`h.${h}`, `q.${h}`, `tip.${h}`, ...Array.from({ length: optionCount(h) }, (_, i) => `q.${h}.${i}`)]);
-    expect(Object.keys(en).filter((k) => /^(h|q|tip)\./.test(k)).sort()).toEqual(want.sort());
+  it('每道题、每个选项、每条约定都有字，也没有多出来的', () => {
+    const want = HABITS.flatMap((h) => [`h.${h}`, `q.${h}`, ...[0, 1, 2].map((k) => `deal.${h}.${k}`), ...Array.from({ length: optionCount(h) }, (_, i) => `q.${h}.${i}`)]);
+    expect(Object.keys(en).filter((k) => /^(h|q|deal)\./.test(k)).sort()).toEqual(want.sort());
     expect(translate('zh', 'set.step', { n: 3 })).toBe('第 3 题，共 12 题');
   });
 });
@@ -58,8 +58,9 @@ describe('文案', () => {
 describe('房间', () => {
   it('墙漆个数对得上；每件事摆的地方都在画面里', () => {
     expect(PAINTS).toHaveLength(PAINT_COUNT);
-    for (const h of HABITS) {
-      const { left, top } = project(PLACE[h]);
+    const spots = HABITS.flatMap((h) => Array.from({ length: optionCount(h) }, (_, a) => [`${h} ${a}`, spotOf(h, a)] as const));
+    for (const [h, at] of [...spots, ['软木板', BOARD] as const]) {
+      const { left, top } = project(at);
       expect(left, h).toBeGreaterThan(2);
       expect(left, h).toBeLessThan(98);
       expect(top, h).toBeGreaterThan(2);
@@ -75,9 +76,10 @@ describe('地址', () => {
   it('认得每一页，乱写的回首页', () => {
     expect(parseRoute('')).toEqual({ at: 'home' });
     expect(parseRoute('#/set/3')).toEqual({ at: 'set', step: 3 });
-    expect(parseRoute('#/edit/99')).toEqual({ at: 'edit', step: 13 });
+    expect(parseRoute('#/edit/99')).toEqual({ at: 'edit', step: LAST });
     expect(parseRoute('#/set/abc')).toEqual({ at: 'set', step: 0 });
     expect(parseRoute('#/with/smp01')).toEqual({ at: 'with', id: 'smp01' });
+    expect(parseRoute('#/house/smp01+smp02')).toEqual({ at: 'house', ids: ['smp01', 'smp02'] });
     expect(parseRoute('#r=1abc')).toEqual({ at: 'open', code: '1abc' });
     expect(parseRoute('#/nope')).toEqual({ at: 'home' });
   });
@@ -86,30 +88,47 @@ describe('地址', () => {
 describe('整页渲染', () => {
   const clean = (out: string, lang: string) => {
     expect(out).not.toMatch(/\{\w+\}/);
-    expect(out).not.toMatch(/>(home|set|room|people|with|tip|q|h|f|v)\.[a-z]/);
+    expect(out).not.toMatch(/>(home|set|room|people|with|house|deal|weight|bed|q|h|f|v)\.[a-z]/);
     if (lang === 'en') expect(out).not.toMatch(/[一-鿿]/);
   };
 
   for (const lang of ['en', 'zh'] as const) {
-    it(`首页、布置的十四步、我的房间、别人的房间 ${lang}`, async () => {
+    it(`首页、布置的十五步、我的房间、别人的房间 ${lang}`, async () => {
       const home = await page(lang, null, [], async () => { const { Home } = await import('../src/ui/Home'); return <Home />; });
       expect(home).toContain('#/set/0');
       expect(home.match(/mark-door/g), '标志在首页只出现一次').toHaveLength(1);
       clean(home, lang);
-      for (let step = 0; step <= 13; step++) {
+      for (let step = 0; step <= LAST; step++) {
         const out = await page(lang, ann(), [], async () => { const { Setup } = await import('../src/ui/Setup'); return <Setup step={step} edit={false} />; });
         clean(out, lang);
-        if (step > 0 && step < 13) expect(out.split('type="radio"').length - 1).toBe(optionCount(HABITS[step - 1]));
+        if (step > 0 && step < PICK) expect(out.split('type="radio"').length - 1).toBe(optionCount(HABITS[step - 1]));
       }
       const mine = await page(lang, ann({ budget: 900, area: 'x' }), [], async () => { const { MyRoom } = await import('../src/ui/MyRoom'); return <MyRoom />; });
       expect(mine).toContain('$900');
       clean(mine, lang);
       const people = await page(lang, ann(), [ann({ id: 'bbbbb', name: 'Bob' })], async () => { const { People } = await import('../src/ui/People'); return <People />; });
       expect(people).toContain('Bob');
-      expect(people.split('%</b>').length - 1).toBe(9);
+      // 一间收到的、八间示例、三组一起住的
+      expect(people.split('%</b>').length - 1).toBe(12);
       clean(people, lang);
+      const house = await page(lang, ann(), [], async () => { const { House } = await import('../src/ui/House'); return <House ids={['smp02', 'smp05', 'smp07']} />; });
+      expect(house.split('%</b>').length - 1, '四个人有六对').toBe(6);
+      expect(house).toContain('class="score"');
+      clean(house, lang);
     });
   }
+
+  it('升级前发过链接、之后没改过房间，不提醒重发；真改过才提醒', async () => {
+    const me = ann({ budget: 900 });
+    const old = encode(me).replace(/^2(.{23})./, '1$1');
+    const show = (p: Profile) => page('en', p, [], async () => {
+      box.set('awise-sent', old);
+      const { MyRoom } = await import('../src/ui/MyRoom');
+      return <MyRoom />;
+    });
+    expect(await show(me)).not.toContain(en['room.stale']);
+    expect(await show({ ...me, budget: 800 })).toContain(en['room.stale']);
+  });
 
   it('没答的题不能往下走；布置到一半回来接着答', async () => {
     const me = ann({ answers: HABITS.map((_, i) => (i < 4 ? 1 : -1)) });
@@ -120,13 +139,14 @@ describe('整页渲染', () => {
     expect(home).toContain('Keep Furnishing');
   });
 
-  it('碰到底线：写明是谁的，两间房同一处标号码，附一条建议', async () => {
+  it('碰到底线：写明是谁的，两间房同一处标号码，附几条能挑的约定', async () => {
     const me = ann({ answers: HABITS.map((h) => (h === 'smoke' ? 3 : 1)), weights: HABITS.map((h) => (h === 'smoke' ? 2 : 1)) });
     const bob = ann({ id: 'bbbbb', name: 'Bob', contact: 'bob@x', answers: HABITS.map((h) => (h === 'smoke' ? 0 : 1)) });
     const out = await page('en', me, [bob], async () => { const { With } = await import('../src/ui/With'); return <With id="bbbbb" />; });
     expect(out).toContain('Your dealbreaker');
     expect(out).toContain('data-clash="true"');
-    expect(out).toContain('balcony or street');
+    expect(out.match(/aria-pressed="false"/g)).toHaveLength(3);
+    expect(out).toContain('0 of 1 settled');
     expect(out).toContain('bob@x');
     expect(out.split('class="pin"').length - 1).toBe(3);
     clean(out, 'en');
@@ -141,16 +161,39 @@ describe('整页渲染', () => {
     expect(none).toContain('请对方再发一次链接');
   });
 
+  it('谈好的约定存得住：标成谈好，写进约定；移走这个人就一起删掉', async () => {
+    const me = ann({ answers: HABITS.map((h) => (h === 'clean' ? 0 : 1)) });
+    const bob = ann({ id: 'bbbbb', name: 'Bob', answers: HABITS.map((h) => (h === 'clean' ? 3 : 1)) });
+    const out = await page('en', me, [bob], async () => {
+      const { agree } = await import('../src/store');
+      agree('bbbbb', 'clean', 2);
+      agree('bbbbb', 'clean', 0);
+      agree('bbbbb', 'clean', 2);
+      const { With } = await import('../src/ui/With');
+      return <With id="bbbbb" />;
+    });
+    expect(box.get('awise-deals')).toBe('{"bbbbb":{"clean":[0]}}');
+    expect(out).toContain('1 of 1 settled');
+    expect(out).toContain('Copy the Rules');
+    expect(out.match(/data-done="true"/g)).toHaveLength(3);
+    expect(out).toMatch(/Stick to these and you’d be at \d+%/);
+    const { removePerson } = await import('../src/store');
+    removePerson('bbbbb');
+    expect(box.has('awise-deals')).toBe(false);
+  });
+
   it('存的数据坏了也打得开', async () => {
     for (const bad of ['{', '[]', '{"id":"??"}', '{"id":"aaaaa","name":"A","answers":[99,"x"],"weights":null}']) {
       box.clear();
       box.set('awise-me', bad);
       box.set('awise-people', bad);
+      box.set('awise-deals', bad);
       vi.resetModules();
       const { get } = await import('../src/store');
       expect(get().me.answers).toHaveLength(12);
       expect(get().me.answers.every((a) => a === -1)).toBe(true);
       expect(get().people).toEqual([]);
+      expect(get().deals).toEqual({});
     }
   });
 });

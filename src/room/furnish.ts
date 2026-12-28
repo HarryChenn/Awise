@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Habit } from '../engine/habits';
-import { D, H, W } from './frame';
+import { BOARD, D, H, W } from './frame';
 import {
   ball, box, cyl, drawn, glass, glow, group, lump, mat, plane, printed, put, ring, rng, rope, textures, turned,
 } from './kit';
@@ -98,7 +98,7 @@ export function shell(wall: THREE.MeshStandardMaterial) {
 }
 
 /** 谁家都有的：床、床头柜、灶台、桌椅、地毯、吊灯 */
-export function basics(bed: THREE.MeshStandardMaterial) {
+export function basics(bed: THREE.MeshStandardMaterial, rug: THREE.MeshStandardMaterial) {
   const g = new THREE.Group();
   const oak = mat(OAK);
   const white = mat('#f7f4ee', 'cloth');
@@ -152,23 +152,90 @@ export function basics(bed: THREE.MeshStandardMaterial) {
   for (const lz of [-0.15, 0.15]) g.add(put(cyl(0.011, 0.011, 0.34, seat), [1.235, 0.6, 0.1 + lz], [0, 0, 0.12]));
 
   // 地毯
-  const rug = new THREE.MeshStandardMaterial({ map: rugArt(), roughness: 1, bumpMap: textures().cloth, bumpScale: 2 });
   g.add(put(cyl(0.86, 0.87, 0.022, rug, 72), [-0.1, 0.011, 0.42]));
   return g;
 }
 
-const rugArt = () =>
+/** 每家的地毯不一样：两圈、条纹、花瓣、棋盘，配色也轮着来 */
+const DYES = [['#efe7d6', '#c96a4a', '#e2b86a'], ['#e9dcc3', '#44607a', '#c96a4a'], ['#d9c39c', '#7a4f31', '#f3eee2'], ['#c9d0bd', '#4f6b52', '#f3eee2']];
+export const rugArt = (seed: number) =>
   drawn(512, 512, (c) => {
-    c.fillStyle = '#efe7d6';
-    c.fillRect(0, 0, 512, 512);
-    c.lineWidth = 9;
-    for (const [r, color] of [[236, '#c96a4a'], [214, '#e2b86a'], [120, '#c96a4a']] as const) {
+    const [base, a, b] = DYES[(seed >> 2) % DYES.length];
+    const loop = (r: number, color: string, w: number) => {
       c.strokeStyle = color;
+      c.lineWidth = w;
       c.beginPath();
       c.arc(256, 256, r, 0, 7);
       c.stroke();
+    };
+    c.fillStyle = base;
+    c.fillRect(0, 0, 512, 512);
+    if (seed % 4 === 0) {
+      loop(120, a, 9);
+      loop(214, b, 9);
+    } else if (seed % 4 === 1) {
+      for (let i = 0; i < 9; i++) {
+        c.fillStyle = i % 2 ? b : a;
+        c.fillRect(0, 34 + i * 54, 512, i % 2 ? 9 : 22);
+      }
+    } else if (seed % 4 === 2) {
+      for (let i = 0; i < 10; i++) {
+        c.save();
+        c.translate(256, 256);
+        c.rotate((i * Math.PI) / 5);
+        c.fillStyle = i % 2 ? b : a;
+        c.beginPath();
+        c.ellipse(0, -128, 30, 78, 0, 0, 7);
+        c.fill();
+        c.restore();
+      }
+    } else {
+      c.fillStyle = a;
+      for (let y = 0; y < 8; y++) for (let x = y % 2; x < 8; x += 2) c.fillRect(x * 64, y * 64, 64, 64);
     }
+    loop(240, seed % 4 === 3 ? b : a, 18);
   });
+
+/** 软木板：明信片是摆设，红纸条一张就是一条底线 */
+export const board = (lines: number, seed: number) => {
+  const r = rng(seed);
+  const g = group(
+    put(box(0.98, 0.7, 0.026, mat(OAK), 0.008), [0, 0, 0.013]),
+    put(box(0.92, 0.64, 0.012, mat('#c69c6d', 'cloth'), 0.003), [0, 0, 0.024]),
+  );
+  const pin = (o: THREE.Object3D, x: number, y: number, top: number) => {
+    const tilt = (r() - 0.5) * 0.22;
+    g.add(put(group(o, put(ball(0.012, mat(INK, 'gloss')), [0, top, 0.008])), [x, y, 0.034], [0, 0, tilt]));
+  };
+  const card = (w: number, h: number, i: number) => {
+    const [sky, land, sun] = [['#bcd6e2', '#6f9168', '#f6efdd'], ['#f0c9a0', '#8c5a48', '#e8703f'], ['#e8dfc8', '#44607a', '#dcae52']][(seed + i) % 3];
+    const art = drawn(128, 96, (c) => {
+      c.fillStyle = sky;
+      c.fillRect(0, 0, 128, 96);
+      c.fillStyle = sun;
+      c.beginPath();
+      c.arc(88, 34, 13, 0, 7);
+      c.fill();
+      c.fillStyle = land;
+      c.beginPath();
+      c.ellipse(40, 98, 80, 42, 0, 0, 7);
+      c.fill();
+      c.strokeStyle = '#fffdf8';
+      c.lineWidth = 10;
+      c.strokeRect(0, 0, 128, 96);
+    });
+    return put(plane(w, h, new THREE.MeshStandardMaterial({ map: art, roughness: 0.7 })), [0, 0, 0.002]);
+  };
+  // 红纸条从左边排起；明信片往右让，纸条太多就不挂了
+  const cols = Math.ceil(lines / 3);
+  const step = Math.min(0.24, 0.86 / Math.max(cols, 1));
+  for (let i = 0; i < lines; i++) pin(box(0.2, 0.16, 0.003, mat('#d5401f'), 0.001), -0.34 + Math.floor(i / 3) * step, 0.2 - (i % 3) * 0.2, 0.05);
+  if (cols < 2) pin(card(0.3, 0.22, 0), 0.27, 0.13, 0.085);
+  if (cols < 2) pin(card(0.24, 0.18, 1), 0.3, -0.16, 0.065);
+  if (!cols) pin(box(0.15, 0.19, 0.003, mat('#fffdf8'), 0.001), 0.02, 0.02, 0.07);
+  if (!cols) pin(box(0.13, 0.13, 0.003, mat('#f4d85c'), 0.001), -0.26, 0.08, 0.045);
+  return put(g, BOARD, [0, -Math.PI / 2, 0]);
+};
 
 /** 吊灯单独拿出来，天黑了要亮 */
 export function pendant(shade: THREE.MeshStandardMaterial) {

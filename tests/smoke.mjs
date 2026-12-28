@@ -29,8 +29,8 @@ async function open(size, locale = 'zh-CN') {
   return page;
 }
 
-/** 从名字填到最后一步。picks 是十二题各选第几个 */
-async function furnish(page, name, picks) {
+/** 从名字填到最后一步。picks 是十二题各选第几个，lines 是另外标成底线的事 */
+async function furnish(page, name, picks, lines = []) {
   await page.getByLabel('名字').fill(name);
   await page.getByRole('radio', { name: '第 3 种墙漆' }).check();
   await page.getByRole('button', { name: '下一题' }).click();
@@ -38,10 +38,20 @@ async function furnish(page, name, picks) {
     await page.getByText(`第 ${i + 1} 题，共 12 题`).waitFor();
     const next = page.getByRole('button', { name: '下一题' });
     assert.equal(await next.isDisabled(), true, `第 ${i + 1} 题没答就能往下走`);
-    await page.locator('.choices label').nth(k).click();
-    if (i === 8) await page.getByRole('button', { name: '底线' }).click();
-    await next.click();
+    if (i === 2) {
+      // 用键盘：方向键只换答案，不会自己翻页，按回车才走
+      await page.locator('.choices input').nth(k).focus();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(1100);
+      await page.getByText('第 3 题，共 12 题').waitFor();
+      await page.keyboard.press('Enter');
+    } else await page.locator('.choices label').nth(k).click(); // 点了就自己翻到下一题
   }
+  await page.getByRole('heading', { name: '哪几件最要紧？' }).waitFor();
+  // 「不和抽烟的人住」本身就是底线，不用再标
+  assert.equal(await page.locator('.picks li', { hasText: '抽烟' }).locator('.tag').count(), picks[8] === 3 ? 1 : 0);
+  for (const what of lines) await page.getByRole('group', { name: what }).getByRole('button', { name: '底线' }).click();
+  await page.getByRole('button', { name: '继续' }).click();
   await page.getByLabel('房租最多').fill('1000');
   await page.getByLabel('联系方式').fill(`wx-${name}`);
   await page.getByRole('button', { name: '好了' }).click();
@@ -54,15 +64,21 @@ const flow = async () => {
   const a = await open({ width: 1280, height: 800 });
   await a.goto(base);
   await a.getByRole('link', { name: '布置我的房间' }).click();
-  await furnish(a, '阿甲', [1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1]);
+  await furnish(a, '阿甲', [1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1], ['打扫']);
   await a.getByRole('heading', { name: '阿甲的房间' }).waitFor();
   await a.waitForSelector('.live[data-ready=true]');
   await a.getByRole('button', { name: '复制我的链接' }).click();
   await a.getByText('复制好了').waitFor();
   say('甲布置好了，链接复制到了');
   const link = await a.evaluate(() => navigator.clipboard.readText());
-  assert.match(link, /#r=1/);
+  assert.match(link, /#r=2/);
+  await a.getByRole('link', { name: '改打扫: 一周几次' }).getByText('底线').waitFor();
 
+  await Promise.all([change(a), visit(link)]);
+};
+
+/** 甲回来改答案 */
+const change = async (a) => {
   // 点左箭头是不改了；名字清空了走开，也不会丢掉整间房
   await a.getByRole('link', { name: /改做饭: 一周几次/ }).click();
   await a.getByText('基本点外卖').click();
@@ -84,10 +100,14 @@ const flow = async () => {
 
   await a.close();
   say('甲改了一题');
+};
 
+/** 乙在手机上打开甲的链接 */
+const visit = async (link) => {
   const b = await open({ width: 390, height: 844 });
   await b.goto(link);
   await b.getByRole('heading', { name: '阿甲的房间' }).waitFor();
+  assert.equal(await b.getByText('不抽，也不和抽烟的人住').isVisible(), false, '没布置就先看到了对方的答案');
   await b.screenshot({ path: `${OUT}/visit.png` });
   await b.getByRole('button', { name: '布置我的房间' }).click();
   await furnish(b, '小乙', [4, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1]);
@@ -99,9 +119,27 @@ const flow = async () => {
   await b.screenshot({ path: `${OUT}/compare.png` });
   say('乙看到了比较');
 
+  // 挑两条约定，整张复制下来；刷新还在
+  await b.getByRole('button', { name: '只下楼抽' }).click();
+  await b.getByRole('button', { name: '晚回来的人轻手轻脚' }).click();
+  await b.getByText('谈好 2 件').waitFor();
+  await b.getByRole('button', { name: '复制约定' }).click();
+  await b.getByText('复制好了').waitFor();
+  const rules = await b.evaluate(() => navigator.clipboard.readText());
+  assert.ok(rules.startsWith('小乙和阿甲的室友约定\n') && rules.includes('抽烟：只下楼抽') && rules.includes('每人每月 $1,000 以内'), rules);
+  await b.reload();
+  await b.getByText('谈好 2 件').waitFor();
+
   await b.getByRole('button', { name: '移走这间房' }).click();
   await b.getByText('示例房间').waitFor();
   assert.equal(await b.getByText('阿甲').count(), 0);
+
+  // 想找两个以上室友：挑好的几组点进去看
+  await b.getByRole('heading', { name: '几个人一起住' }).waitFor();
+  await b.getByRole('button', { name: '4', exact: true }).click();
+  await b.locator('.strip[data-n="4"]').first().click();
+  await b.getByRole('heading', { name: '每两个人' }).waitFor();
+  assert.equal(await b.locator('.duos li').count(), 6);
 
   await b.goto(`${base}#r=123`);
   await b.getByText('没认出来').waitFor();
@@ -112,10 +150,10 @@ const look = async (size, tag, locale) => {
   await page.addInitScript(() => {
     localStorage.setItem('awise-me', JSON.stringify({
       id: 'aaaaa', name: 'WWWWWWWWWWWW', paint: 1, answers: [2, 2, 1, 1, 1, 2, 0, 1, 3, 3, 1, 1], weights: [2, 1, 1, 0, 1, 1, 1, 1, 2, 1, 0, 1],
-      budget: 999999, currency: 0, movein: 2770, mates: 4, gender: 2, sameGender: true, year: 5, area: 'W'.repeat(40), contact: 'w'.repeat(40),
+      budget: 999999, currency: 0, movein: 2770, mates: 4, room: 2, gender: 2, sameGender: true, year: 5, area: 'W'.repeat(40), contact: 'w'.repeat(40),
     }));
   });
-  for (const at of ['', 'set/0', 'set/9', 'edit/13', 'room', 'people', 'with/smp02', 'with/nope']) {
+  for (const at of ['', 'set/0', 'set/9', 'set/13', 'set/14', 'edit/1', 'room', 'people', 'with/smp02', 'house/smp02+smp05+smp07+smp04', 'with/nope']) {
     await page.goto(`${base}#/${at}`);
     await page.waitForTimeout(700);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -124,7 +162,7 @@ const look = async (size, tag, locale) => {
       const under = await page.evaluate(() => document.querySelector('.move .go').getBoundingClientRect().bottom - innerHeight);
       assert.ok(under <= 0, `${tag} ${at} 的按钮在屏幕下面 ${under}px，要滚才看得到`);
     }
-    await page.screenshot({ path: `${OUT}/${tag}-${at.replace('/', '-') || 'home'}.png` });
+    await page.screenshot({ path: `${OUT}/${tag}-${at.replace(/\W/g, '-') || 'home'}.png` });
   }
   await page.close();
 };

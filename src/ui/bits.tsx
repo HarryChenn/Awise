@@ -1,9 +1,11 @@
 import { AnchorHTMLAttributes, ButtonHTMLAttributes, CSSProperties, Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { BedDouble, LayoutGrid } from 'lucide-react';
-import { encode, linkOf } from '../engine/link';
+import { decode, encode, linkOf } from '../engine/link';
+import type { Habit } from '../engine/habits';
 import { isDone, Profile } from '../engine/profile';
 import { samples } from '../engine/samples';
 import { LangSwitch, useI18n } from '../i18n';
+import { project, spotOf, ZOOM } from '../room/frame';
 import { PAINTS } from '../room/paints';
 import { useCover } from '../room/snap';
 import type { Look } from '../room/stage';
@@ -66,6 +68,20 @@ export function Room({ look, children }: { look: Look; children?: ReactNode }) {
   );
 }
 
+/** 房间里的一样东西，凑近了看 */
+export function Peek({ look, habit, answer }: { look: Look; habit: Habit; answer: number }) {
+  const url = useCover(look);
+  const z = ZOOM[habit];
+  const { left, top } = project(spotOf(habit, answer));
+  // 尽量放在正中，但不露出房间外面
+  const off = (at: number) => `${Math.min(0, Math.max(100 - 100 * z, 50 - at * z))}%`;
+  return (
+    <span className="peek" style={{ '--wall': PAINTS[look.paint].wall } as CSSProperties}>
+      {url && <img src={url} alt="" draggable={false} style={{ width: `${z * 100}%`, left: off(left), top: off(top) }} />}
+    </span>
+  );
+}
+
 /** 首页、布置、我的房间：左边一栋楼的剖面，右边白底写字。live 是正在布置的那一间，上下住着邻居 */
 export function Front({ live, neighbor, at, children }: { live?: ReactNode; neighbor?: Profile; at?: 'room'; children: ReactNode }) {
   const { lang } = useI18n();
@@ -102,6 +118,26 @@ export const Dots = ({ words }: { words: string[] }) => (
   </p>
 );
 
+/** 几选一的胶囊。bare 是旁边已经写着名字，这里只留给读屏 */
+export function Seg<V extends string | number | null>({ label, bare, value, options, onChange }: { label: string; bare?: boolean; value: V; options: [V, ReactNode][]; onChange: (v: V) => void }) {
+  const buttons = (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button type="button" key={String(v)} aria-pressed={v === value} onClick={() => onChange(v)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+  if (bare) return buttons;
+  return (
+    <div className="count">
+      <span aria-hidden="true">{label}</span>
+      {buttons}
+    </div>
+  );
+}
+
 const SENT = 'awise-sent';
 const myLink = (me: Profile) => linkOf(me, location.href);
 
@@ -110,7 +146,11 @@ export function useShare(me: Profile) {
   const { t } = useI18n();
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   // 上次发出去的是什么样：房间改过以后，对方手里的链接还是旧的，要提醒再发一次
-  const [sent, setSent] = useState(() => load(SENT));
+  const [sent, setSent] = useState(() => {
+    // 第 1 版格式的链接换成现在的写法再比，不然没改过也说改了
+    const old = decode(load(SENT) ?? '');
+    return old && encode(old);
+  });
   const code = encode(me);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);

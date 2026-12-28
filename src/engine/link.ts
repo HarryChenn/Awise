@@ -4,13 +4,13 @@ import { CURRENCIES, NAME_MAX, PAINT_COUNT, Profile, TEXT_MAX } from './profile'
 /**
  * 房间 ↔ 链接里那串字。整间房都写在 # 后面，浏览器不会把它发给服务器。
  *
- *   1 xxxxx aaaaaaaaaaaa pcmgsy . 预算 . 搬入日 . 名字/地点/联系方式
- *   │   │        │         └ 墙漆、货币、室友数、性别、只和同性、年级
+ *   2 xxxxx aaaaaaaaaaaa pcmgsyr . 预算 . 搬入日 . 名字/地点/联系方式
+ *   │   │        │         └ 墙漆、货币、室友数、性别、只和同性、年级、住几间
  *   │   │        └ 十二题，每题一位三十六进制：答案 × 3 + 在意程度
  *   │   └ id
- *   └ 格式版本
+ *   └ 格式版本。第 1 版没有最后那位「住几间」，已经发出去的链接照样认
  */
-const SHAPE = /1([0-9a-z]{5})([0-9a-e]{12})([0-9]{6})\.([0-9a-z]{0,5})\.([0-9a-z]{0,4})\.([\w-]*)/;
+const SHAPE = /([12])([0-9a-z]{5})([0-9a-e]{12})([0-9]{6,7})\.([0-9a-z]{0,5})\.([0-9a-z]{0,4})\.([\w-]*)/;
 
 const toB64 = (s: string) =>
   btoa(String.fromCharCode(...new TextEncoder().encode(s)))
@@ -31,24 +31,25 @@ const num = (n: number | null) => (n === null ? '' : n.toString(36));
 
 export function encode(p: Profile): string {
   const habits = p.answers.map((a, i) => (a * 3 + p.weights[i]).toString(36)).join('');
-  const bits = [p.paint, p.currency, p.mates ?? 0, p.gender, p.sameGender ? 1 : 0, p.year].join('');
+  const bits = [p.paint, p.currency, p.mates ?? 0, p.gender, p.sameGender ? 1 : 0, p.year, p.room].join('');
   const text = [tidy(p.name, NAME_MAX), tidy(p.area, TEXT_MAX), tidy(p.contact, TEXT_MAX)];
-  return `1${p.id}${habits}${bits}.${num(p.budget)}.${num(p.movein)}.${toB64(text.join('\n'))}`;
+  return `2${p.id}${habits}${bits}.${num(p.budget)}.${num(p.movein)}.${toB64(text.join('\n'))}`;
 }
 
 /** 链接是别人给的，每一位都要查；有一处不对就当没有 */
 export function decode(code: string): Profile | null {
   const m = SHAPE.exec(code);
   if (!m || m[0] !== code) return null;
-  const [, id, habits, bits, budget, movein, text] = m;
+  const [, version, id, habits, bits, budget, movein, text] = m;
+  if (bits.length !== (version === '1' ? 6 : 7)) return null;
 
   const cells = [...habits].map((c) => parseInt(c, 36));
   const answers = cells.map((c) => Math.floor(c / 3));
   if (answers.some((a, i) => a >= optionCount(HABITS[i]))) return null;
 
-  const [paint, currency, mates, gender, same, year] = [...bits].map(Number);
+  const [paint, currency, mates, gender, same, year, room = 0] = [...bits].map(Number);
   if (paint >= PAINT_COUNT || currency >= CURRENCIES.length) return null;
-  if (mates > 4 || gender > 3 || same > 1 || year > 6) return null;
+  if (mates > 4 || gender > 3 || same > 1 || year > 6 || room > 3) return null;
 
   let parts: string[];
   try {
@@ -69,6 +70,7 @@ export function decode(code: string): Profile | null {
     currency,
     movein: movein ? parseInt(movein, 36) : null,
     mates: mates || null,
+    room,
     gender,
     sameGender: same === 1,
     year,
@@ -78,9 +80,9 @@ export function decode(code: string): Profile | null {
 }
 
 /** 从粘贴的一整段话里把房间找出来：微信里转发常常带着别的字 */
-export function findRoom(text: string): Profile | null {
-  const m = SHAPE.exec(text);
-  return m && decode(m[0]);
-}
+export const findRoom = (text: string): Profile | null => findRooms(text)[0] ?? null;
+/** 群里的聊天记录整段粘进来，里面有几间就收几间 */
+export const findRooms = (text: string): Profile[] =>
+  [...text.matchAll(new RegExp(SHAPE, 'g'))].flatMap((m) => decode(m[0]) ?? []);
 
 export const linkOf = (p: Profile, base: string) => `${base.split('#')[0]}#r=${encode(p)}`;
