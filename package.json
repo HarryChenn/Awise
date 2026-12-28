@@ -10,6 +10,7 @@
     "test": "vitest run",
     "smoke": "node tests/smoke.mjs",
     "covers": "node tools/covers.mjs",
+    "logo": "node tools/logo.mjs",
     "share": "node tools/share.mjs"
   },
   "dependencies": {
