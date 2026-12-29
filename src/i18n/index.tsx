@@ -37,7 +37,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    document.title = lang === 'zh' ? 'Awise 找室友' : 'Awise';
   }, [lang]);
 
   const setLang = (l: Lang) => {

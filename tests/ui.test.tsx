@@ -14,6 +14,7 @@ import { inkOn, PAINTS } from '../src/room/paints';
 import { photo } from '../src/room/snap';
 import { DOOR, LETTERS, ROOM } from '../src/ui/logo';
 import { LAST, parseRoute, PICK } from '../src/route';
+import { titleOf } from '../src/ui/title';
 
 // 纯 node 环境（无 jsdom）：补上组件一渲染就要用的那几样，effect 在 SSR 下不执行
 const box = new Map<string, string>();
@@ -129,6 +130,34 @@ describe('地址', () => {
     expect(parseRoute('#/house/smp01+smp02')).toEqual({ at: 'house', ids: ['smp01', 'smp02'] });
     expect(parseRoute('#r=1abc')).toEqual({ at: 'open', code: '1abc' });
     expect(parseRoute('#/nope')).toEqual({ at: 'home' });
+  });
+});
+
+describe('浏览器标题', () => {
+  const bo = ann({ id: 'bobob', name: '小波' });
+  const at = (lang: 'en' | 'zh', hash: string, me = ann()) => titleOf(lang, parseRoute(hash), me, [bo]);
+
+  it('写清是谁的房间、和谁的比较', () => {
+    expect(at('zh', '#/with/bobob')).toBe('你和小波 · Awise');
+    expect(at('zh', '#/with/bobob', blank())).toBe('小波的房间 · Awise');
+    expect(at('en', '#/with/bobob', blank())).toBe('小波’s Room · Awise');
+    expect(at('en', '#/house/bobob+smp02')).toBe('You, 小波, Leo · Awise');
+    expect(at('zh', '')).toBe('Awise 找室友');
+    expect(at('en', '')).toBe('Awise');
+  });
+
+  it('每一页都不一样，没有漏掉的占位符', () => {
+    for (const lang of ['en', 'zh'] as const) {
+      const all = ['', '#/set/3', ...Array.from({ length: LAST + 1 }, (_, k) => `#/edit/${k}`), '#/room', '#/people', '#/with/bobob', '#/with/smp02', '#/house/bobob+smp02'].map((h) => at(lang, h));
+      expect(new Set(all).size, lang).toBe(all.length);
+      for (const s of all) expect(s).not.toMatch(/[{}]|undefined/);
+    }
+  });
+
+  it('这台设备上没有的人、还没布置好时，也有说得通的标题', () => {
+    expect(at('zh', '#/with/nope')).toBe('别人的房间 · Awise');
+    expect(at('zh', '#/house/nope+bobob')).toBe('别人的房间 · Awise');
+    expect(at('zh', '#/room', blank())).toBe('Awise 找室友');
   });
 });
 

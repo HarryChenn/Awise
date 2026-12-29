@@ -1007,8 +1007,15 @@ strong, b {
   opacity: 1;
 }
 
+/* 跟上面的选项隔开，标题用黑字：不然像是又一个没选的答案 */
 .weigh {
-  margin-top: 1.3rem;
+  margin-top: 1.6rem;
+}
+
+.weigh .count > span {
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 550;
 }
 
 /* 走到第几题 */
@@ -1041,6 +1048,7 @@ strong, b {
   justify-content: space-between;
   gap: 0.8rem;
   min-height: 48px;
+  padding-block: 0.25rem;
 }
 
 .picks p {
@@ -1049,14 +1057,12 @@ strong, b {
 }
 
 .picks span {
-  overflow: hidden;
   color: var(--soft);
   font-size: 0.85rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
-.picks .seg {
+.picks .seg, .picks .tag {
   flex: none;
 }
 
@@ -1838,6 +1844,17 @@ strong, b {
     display: block;
   }
 
+  /* 改一题时多一组“多在意”，房间让出它的地方 */
+  .front-live:has(.weigh) .tower {
+    --wide: clamp(180px, (100vh - 515px) * 1.353, 100vw);
+  }
+
+  @supports (height: 100svh) {
+    .front-live:has(.weigh) .tower {
+      --wide: clamp(180px, (100svh - 515px) * 1.353, 100vw);
+    }
+  }
+
   /* 单子长，房间再让一点 */
   .front-live:has(.picks, .facts-form) .tower {
     --wide: 240px;
@@ -1885,7 +1902,7 @@ strong, b {
   }
 
   .weigh {
-    margin-top: 0.1rem;
+    margin-top: 1rem;
   }
 
   /* 按钮贴着底，这句话有没有都不会让它跳 */
@@ -1932,6 +1949,21 @@ strong, b {
 
   .picks {
     margin-top: 0.6rem;
+  }
+
+  /* 英文的三个按钮太长，跟答案并排就挤没了：答案一行，按钮在下面一行 */
+  .picks:lang(en) li:has(.seg) {
+    display: grid;
+    gap: 0.35rem;
+    padding-block: 0.4rem;
+  }
+
+  .picks:lang(en) p {
+    display: block;
+  }
+
+  .picks:lang(en) b {
+    margin-right: 0.5rem;
   }
 
   .floor .pin {

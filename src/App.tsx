@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { decode, findRoom } from './engine/link';
 import { isDone } from './engine/profile';
-import { I18nProvider } from './i18n';
+import { I18nProvider, useI18n } from './i18n';
 import { spot, swap, useRoute } from './route';
 import { addPerson, get, setNext, useStore } from './store';
 import { Home } from './ui/Home';
@@ -9,6 +9,7 @@ import { House } from './ui/House';
 import { MyRoom } from './ui/MyRoom';
 import { People } from './ui/People';
 import { Setup } from './ui/Setup';
+import { titleOf } from './ui/title';
 import { With } from './ui/With';
 
 export default function App() {
@@ -21,8 +22,13 @@ export default function App() {
 
 function Pages() {
   const route = useRoute();
-  const { me } = useStore();
+  const { lang } = useI18n();
+  const { me, people } = useStore();
   usePage(Object.values(route).join('/'));
+  const title = titleOf(lang, route, me, people);
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
   switch (route.at) {
     case 'open':
       return <Open code={route.code} />;
