@@ -318,6 +318,33 @@ describe('整页渲染', () => {
     expect((await import('../src/store')).get().offers).toEqual({ ccccc: { to: 'aaaaa', deal: { clean: [1] } } });
   });
 
+  it('搬家链接：先问一声，会换掉什么写清楚；搬过来以后，这台设备上别的人还在', async () => {
+    const { pack } = await import('../src/engine/moving');
+    const [bob, cat] = [ann({ id: 'bbbbb', name: 'Bob' }), ann({ id: 'ccccc', name: 'Cat' })];
+    const code = pack({ me: ann({ id: 'aaaaa' }), people: [bob], deals: { bbbbb: { clean: [1] } }, offers: {} });
+    const see = (me: Partial<Profile> | null, c = code) => page('en', me, [cat], async () => { const { Move } = await import('../src/ui/Move'); return <Move code={c} />; });
+
+    const empty = await see(null);
+    expect(empty).toContain('Move Ann’s Room to this device?');
+    expect(empty).toContain('The room you received comes along');
+    expect(empty).not.toContain('replace');
+    expect(await see(ann({ id: 'aaaaa' }))).not.toContain('replace');
+    expect(await see(ann({ id: 'aaaaa', paint: 3 }))).toContain('same room with different answers');
+    expect(await see(ann({ id: 'zzzzz', name: 'Zoe' }))).toContain('Zoe’s Room is on this device now');
+    expect(await see(null, code.replace('1.1~', '1.3~'))).toContain('2 rooms are missing');
+    expect(await see(null, 'nope')).toContain('That isn’t a room link');
+    clean(empty, 'en');
+
+    // 光看不点，什么都没动
+    expect(JSON.parse(box.get('awise-people')!)).toHaveLength(1);
+    const { unpack } = await import('../src/engine/moving');
+    const store = await import('../src/store');
+    store.moveIn(unpack(code)!.load);
+    expect(store.get().me.id).toBe('aaaaa');
+    expect(store.get().people.map((p) => p.name)).toEqual(['Bob', 'Cat']);
+    expect(JSON.parse(box.get('awise-deals')!)).toEqual({ bbbbb: { clean: [1] } });
+  });
+
   it('存的数据坏了也打得开', async () => {
     for (const bad of ['{', '[]', '{"id":"??"}', '{"id":"aaaaa","name":"A","answers":[99,"x"],"weights":null}']) {
       box.clear();

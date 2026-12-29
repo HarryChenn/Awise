@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { findMail, mailCode } from '../engine/link';
+import { findMoving } from '../engine/moving';
 import { isDone } from '../engine/profile';
 import { useI18n } from '../i18n';
 import { go, PICK } from '../route';
@@ -57,6 +58,11 @@ export function PasteLink({ big = false, bad = false }: { big?: boolean; bad?: b
   const [wrong, setWrong] = useState(bad);
 
   const open = (value: string) => {
+    const moving = findMoving(value);
+    if (moving) {
+      go(`m=${moving}`);
+      return true;
+    }
     const list = findMail(value);
     // 整段聊天记录里有好几间：都收下，去看单子
     if (list.length > 1) {

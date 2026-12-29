@@ -4,6 +4,7 @@ import { house, houses } from '../src/engine/house';
 import { CLASH_CAP, could, facts, match, plan, verdict } from '../src/engine/match';
 import { blank, dateToDays, daysToDate, doorNumber, isDone, newId, Profile } from '../src/engine/profile';
 import { Deal, readOffer, writeOffer } from '../src/engine/deal';
+import { findMoving, Load, movingLink, pack, unpack } from '../src/engine/moving';
 import { decode, encode, findMail, findRoom, findRooms, linkOf, mailCode } from '../src/engine/link';
 import { isSample, samples } from '../src/engine/samples';
 import { traits } from '../src/engine/traits';
@@ -345,6 +346,43 @@ describe('房间链接', () => {
     const p = decode(encode(person({ name: 'a\nb', area: '长'.repeat(99) })))!;
     expect(p.name).toBe('a b');
     expect([...p.area]).toHaveLength(40);
+  });
+});
+
+describe('搬家链接', () => {
+  const me = person({ id: 'aaaaa', name: '小满🐈', contact: 'wx: xm' });
+  const load: Load = {
+    me,
+    people: [person({ id: 'bbbbb', name: 'Bob', contact: 'bob@x.edu', area: '东门' }), person({ id: 'ccccc', name: '小波' })],
+    deals: { bbbbb: { sleep: [0, 2], study: [1] }, ccccc: { smoke: [1] } },
+    offers: { bbbbb: { to: 'aaaaa', deal: { clean: [0, 1, 2] } } },
+  };
+
+  it('房间、收下的人、两边的约定，一样不少', () => {
+    expect(unpack(pack(load))).toEqual({ load, missing: 0 });
+    expect(unpack(pack({ me, people: [], deals: {}, offers: {} }))).toEqual({ load: { me, people: [], deals: {}, offers: {} }, missing: 0 });
+    const text = `存一下 ${movingLink(load, 'https://x.github.io/Awise/#/room')}\n别弄丢`;
+    expect(unpack(findMoving(text)!)).toEqual({ load, missing: 0 });
+    expect(findMoving(linkOf(me, 'https://x/'))).toBeNull();
+  });
+
+  it('写给以前那个自己的约定、示例的人不带走', () => {
+    const odd = { ...load, people: [...load.people, person({ id: 'smp01' })], offers: { bbbbb: { to: 'zzzzz', deal: { clean: [0] } } } };
+    expect(unpack(pack(odd))).toEqual({ load: { ...load, offers: {} }, missing: 0 });
+  });
+
+  it('被截断了，说得出少几间；自己那间都不全，就整条不认', () => {
+    const code = pack(load);
+    for (let n = 0; n < code.length; n++) {
+      const got = unpack(code.slice(0, n));
+      if (!got) continue;
+      expect(got.load.me.id).toBe('aaaaa');
+      // 名字后半截没了也还是一间认得出的房，除此以外少的都要报出来
+      expect(got.load.people.length + got.missing, String(n)).toBe(2);
+    }
+    expect(unpack(code.slice(0, 30))).toBeNull();
+    for (const bad of ['', '1', '2.0~' + encode(me), '1.x~' + encode(me), '1.0', '1.0~~', encode(me)]) expect(unpack(bad), bad).toBeNull();
+    expect(unpack(`1.3~${encode(me)}~000~${'0'.repeat(24)}.${encode(load.people[0])}~${'9'.repeat(24)}.${encode(load.people[1])}`)).toEqual({ load: { ...load, people: [load.people[0]], deals: {}, offers: {} }, missing: 2 });
   });
 });
 

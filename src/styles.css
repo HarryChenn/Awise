@@ -922,6 +922,12 @@ strong, b {
   font-weight: 600;
 }
 
+/* 要当真的提醒 */
+.mind {
+  margin-top: 0.5rem;
+  color: var(--ink);
+}
+
 .more .bad:empty {
   display: none;
 }
@@ -1174,6 +1180,8 @@ strong, b {
   align-items: center;
   gap: 0.8rem;
   min-height: 40px;
+  padding-block: 0.3rem;
+  line-height: 1.35;
 }
 
 .lines span, .lines dt {

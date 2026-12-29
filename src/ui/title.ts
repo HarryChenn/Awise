@@ -25,6 +25,8 @@ function nameOf(t: T, lang: Lang, route: Route, me: Profile, people: Profile[]):
       const what: Key = route.step === 0 ? 'set.name' : route.step === PICK ? 'weight.lines' : 'with.facts';
       return t('room.edit', { what: t(what) });
     }
+    case 'move':
+      return t('move.title');
     case 'room':
       return done ? t('home.mine') : '';
     case 'people':

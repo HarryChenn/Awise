@@ -2,24 +2,18 @@ import { useSyncExternalStore } from 'react';
 import { both, Deal, isEmpty, Offer, tidyDeal } from './engine/deal';
 import { Habit, HABITS, optionCount } from './engine/habits';
 import { decode, encode } from './engine/link';
+import type { Load } from './engine/moving';
 import { blank, isDone, Profile } from './engine/profile';
 import { isSample } from './engine/samples';
 import { load, save } from './storage';
 
 /**
  * 全部数据都在这台设备上：自己的房间、收到的房间、打开链接后还没比的那一位。
- * 没有服务器，也就没有账号；换设备用自己的链接搬过去。
+ * 没有服务器，也就没有账号；换设备用搬家链接（engine/moving.ts）。me 可能还没布置完。
  */
-interface State {
-  /** 正在布置或已经布置好的自己 */
-  me: Profile;
-  people: Profile[];
+interface State extends Load {
   /** 打开了别人的链接、自己还没布置：布置完直接去比 */
   next: string | null;
-  /** 我给每个人挑的约定 */
-  deals: Record<string, Deal>;
-  /** 每个人挑好、跟着链接寄来的约定 */
-  offers: Record<string, Offer>;
 }
 
 const ME = 'awise-me';
@@ -153,3 +147,12 @@ export const agree = (id: string, habit: Habit, k: number) => {
 export const agreeAll = (id: string, deal: Deal) => set({ deals: { ...state.deals, [id]: both(state.deals[id] ?? {}, deal) } });
 /** 换设备：把自己的链接在新设备上打开，认领回来 */
 export const claim = (p: Profile) => set({ me: p, people: state.people.filter((x) => x.id !== p.id), next: null });
+/** 从搬家链接里全搬过来：同一个人以链接里的为准，这台设备上别的人留着 */
+export const moveIn = ({ me, people, deals, offers }: Load) =>
+  set({
+    me,
+    people: [...people, ...state.people.filter((x) => x.id !== me.id && !people.some((p) => p.id === x.id))],
+    deals: { ...state.deals, ...deals },
+    offers: { ...state.offers, ...offers },
+    next: null,
+  });
