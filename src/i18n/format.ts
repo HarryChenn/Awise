@@ -23,6 +23,8 @@ export function factText(t: T, lang: Lang, p: Profile, key: FactKey): string {
   }
 }
 
+/** 隔开几样东西的点，断行时留在上一行末尾 */
+export const DOT = '\u00a0· ';
 /** 几样东西连着说 */
 export const listText = (lang: Lang, words: string[]) => words.join(lang === 'zh' ? '、' : ', ');
 

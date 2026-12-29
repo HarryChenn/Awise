@@ -75,6 +75,7 @@ npm run dev      # open the printed local address
 npm test         # engine, copy and interface tests
 npm run build    # static files in dist/
 npm run smoke    # after a build: two people go through the whole flow in a browser
+npm run look     # open the live site like a visitor, old links included; also runs after every deploy
 ```
 
 Every push is tested and built; only `main` is published. In a fork, first set Settings → Pages → Source to GitHub Actions.

@@ -75,6 +75,7 @@ npm run dev      # 打开提示的本地地址
 npm test         # 引擎、文案和界面的测试
 npm run build    # 产出 dist/ 静态文件
 npm run smoke    # 先 build；用浏览器走一遍两个人的流程
+npm run look     # 像访客一样打开线上网站看一遍，旧链接也看；每次发布后会自己跑
 ```
 
 推送到任何分支都会测试和构建，合并到 `main` 才发布。复制这个仓库自己用的话，先在 Settings → Pages 里把 Source 选成 GitHub Actions。

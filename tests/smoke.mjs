@@ -26,7 +26,7 @@ async function open(size, locale = 'zh-CN', { flags = args, known = /^$/, ...mor
   const ctx = await browser.newContext({ viewport: size, locale, permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce', ...more });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && !known.test(m.text()) && errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !known.test(m.text()) && errors.push(`${m.text()} ${m.location().url}`));
   return page;
 }
 
@@ -179,9 +179,31 @@ const look = async (size, tag, locale) => {
           const [text, side] = [li.querySelector('p'), li.querySelector('.seg, .tag')].map(box);
           return text.right > side.left + 1 && text.bottom > side.top + 1;
         });
-        return [...clipped, ...covered].map((e) => e.textContent);
+        // 下拉框：每一项选上了都要写得下
+        const pen = document.createElement('canvas').getContext('2d');
+        const long = [...document.querySelectorAll('.pair select')].flatMap((s) => {
+          const css = getComputedStyle(s);
+          pen.font = css.font;
+          const room = s.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+          return [...s.options].filter((o) => pen.measureText(o.text).width > room);
+        });
+        return [...clipped, ...covered, ...long].map((e) => e.textContent);
       });
       assert.deepEqual(cut, [], `${tag} ${at} 有字看不全`);
+    }
+    if (/^(with\/smp|house)/.test(at)) {
+      // 房间下面那行字：和标题对齐，也没被分数压住。宽屏上才看得出歪没歪
+      if (tag === 'desk') await page.setViewportSize({ width: 1600, height: 900 });
+      const tap = await page.evaluate(() => {
+        const [line, title, dot] = ['.tap', '.verdict h1', '.score'].map((s) => document.querySelector(s));
+        const words = document.createRange();
+        words.selectNodeContents(line);
+        const s = dot.getBoundingClientRect();
+        const under = [...words.getClientRects()].some((r) => r.right > s.left && r.left < s.right && r.bottom > s.top && r.top < s.bottom);
+        return { off: Math.round(line.getBoundingClientRect().left - title.getBoundingClientRect().left), under };
+      });
+      if (tag === 'desk') await page.setViewportSize(size);
+      assert.deepEqual(tap, { off: 0, under: false }, `${tag} ${at} 房间下面那行字的位置`);
     }
     if (at === 'with/bobob') {
       await page.getByRole('button', { name: 'MMMMMMMMMMMM picked 5 rules' }).waitFor();
@@ -368,12 +390,13 @@ const enter = async (stay) => {
 const offline = async () => {
   const page = await open({ width: 390, height: 844 });
   await page.goto(base);
-  // 示例封面排在最后存，八张都在就是存完了
+  // 3D 部分、四张空房间的照片、八张封面都存好了再断。封面首页自己也用，可能比空房间先存好，要分开数
   await page.evaluate(async () => {
     for (;;) {
       const box = await caches.open('awise-1');
       const urls = (await box.keys()).map((r) => r.url);
-      if (urls.some((u) => u.includes('/assets/stage-')) && urls.filter((u) => u.includes('/covers/')).length === 8) return;
+      const count = (s) => urls.filter((u) => u.includes(s)).length;
+      if (count('/assets/stage-') && count('/empty/') === 4 && count('/covers/') === 8) return;
       await new Promise((r) => setTimeout(r, 200));
     }
   });

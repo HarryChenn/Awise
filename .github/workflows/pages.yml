@@ -30,3 +30,18 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+  # 发布后像普通访客一样把线上网站看一遍：首页、示例、比较、合住、以前发出去的旧链接。不对就报红
+  look:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm i --no-save --prefix .look playwright@1 && npx --prefix .look playwright install --with-deps chromium
+      - run: node tools/look.mjs
+        env: { NODE_PATH: .look/node_modules, LOOK_OUT: look }
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with: { name: look, path: look }
