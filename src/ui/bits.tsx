@@ -201,13 +201,41 @@ export function Seg<V extends string | number | null>({ label, bare, value, opti
 
 const SENT = 'awise-sent';
 
+/** 手机上弹系统的分享菜单，电脑上复制。text 是复制的字，card 是给分享菜单的 */
+export function useSend(text: string, card: ShareData, after: () => void = () => {}) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const sheet = typeof navigator !== 'undefined' && 'share' in navigator && matchMedia('(pointer: coarse)').matches;
+
+  const send = async () => {
+    if (sheet) {
+      try {
+        await navigator.share(card);
+        return after();
+      } catch (e) {
+        // 自己关掉菜单不算失败；别的原因就改成复制
+        if ((e as Error).name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      after();
+      setState('copied');
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setState('idle'), 2400);
+    } catch {
+      setState('failed');
+    }
+  };
+  return { send, sheet, copied: state === 'copied', failed: state === 'failed' };
+}
+
 /**
- * 手机上弹系统的分享菜单，电脑上复制。
- * offer 是写给这个人的约定，接在链接后面；words 把链接写进一段话里，发的就是整段。
+ * 发自己的房间。offer 是写给这个人的约定，接在链接后面；words 把链接写进一段话里，发的就是整段。
  */
 export function useShare(me: Profile, { offer, words }: { offer?: Offer; words?: (url: string) => string } = {}) {
   const { t } = useI18n();
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   // 上次发出去的是什么样：房间改过以后，对方手里的链接还是旧的，要提醒再发一次
   const [sent, setSent] = useState(() => {
     // 第 1 版格式的链接换成现在的写法再比，不然没改过也说改了
@@ -217,36 +245,12 @@ export function useShare(me: Profile, { offer, words }: { offer?: Offer; words?:
   const code = encode(me);
   const url = linkOf(me, location.href, offer);
   const text = words ? words(url) : url;
-  const timer = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const sheet = typeof navigator !== 'undefined' && 'share' in navigator && matchMedia('(pointer: coarse)').matches;
-
-  const done = () => {
+  const sender = useSend(text, words ? { text } : { title: t('room.title', { name: me.name }), url }, () => {
     if (!text.includes(url)) return;
     save(SENT, code);
     setSent(code);
-  };
-  const send = async () => {
-    if (sheet) {
-      try {
-        await navigator.share(words ? { text } : { title: t('room.title', { name: me.name }), url });
-        return done();
-      } catch (e) {
-        // 自己关掉菜单不算失败；别的原因就改成复制
-        if ((e as Error).name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      done();
-      setState('copied');
-      clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setState('idle'), 2400);
-    } catch {
-      setState('failed');
-    }
-  };
-  return { send, sheet, url, copied: state === 'copied', failed: state === 'failed', stale: sent !== null && sent !== code };
+  });
+  return { ...sender, url, stale: sent !== null && sent !== code };
 }
 
 /** 没复制上：把链接摆出来自己复制 */

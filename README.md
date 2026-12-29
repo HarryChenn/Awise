@@ -43,6 +43,8 @@ How well each pair of answers fits is written in the `FIT` tables in `src/engine
 
 They stay in your browser. When you share, they are written after the `#` in the link (along with the house rules you picked, if you send those), a part browsers never send to a server. There are no accounts and there is no backend. Anyone who has the link can read what's in it, contact details included, so send it only to people you might live with.
 
+Clearing your browser clears your room too. At the bottom of **My Room** there is a moving link that holds everything on the device: your room, the rooms you received and the house rules. Open it on a new phone or computer and, once you confirm, it all moves over. Keep that one to yourself, because other people's contact details are in it.
+
 The eight sample rooms are made up, and the site says so.
 
 ## The first version
@@ -78,6 +80,7 @@ src/engine/    Questions, fit, link format, sample people (no UI, all tested)
   house.ts     Three to five people: every pair, and the best groups
   link.ts      Room ↔ link
   deal.ts      House rules, and how they travel in the link
+  moving.ts    The link that carries everything to another device
 src/room/      The 3D room (three.js)
   house.ts     The house and furniture everyone has
   furnish.ts   The object behind each answer

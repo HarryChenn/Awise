@@ -193,27 +193,63 @@ const look = async (size, tag, locale) => {
   await page.close();
 };
 
+/** 答完的一个人 */
+const person = (id, name, answers) => ({ id, name, paint: 1, answers, weights: Array(12).fill(1), budget: null, currency: 0, movein: null, mates: null, room: 0, gender: 0, sameGender: false, year: 0, area: '', contact: '' });
+/** 开一个新浏览器当一台设备，不画 3D，快。who 是这台设备上已经布置好的人 */
+const device = async (who, size) => {
+  const page = await open(size, 'zh-CN', { flags: ['--disable-3d-apis', '--disable-gpu'] });
+  if (who) await page.addInitScript((me) => localStorage.getItem('awise-me') || localStorage.setItem('awise-me', me), JSON.stringify(who));
+  await page.goto(base);
+  return page;
+};
+const copied = async (page, button) => {
+  await page.getByRole('button', { name: button }).click();
+  await page.getByText('复制好了').waitFor();
+  return page.evaluate(() => navigator.clipboard.readText());
+};
+const paste = async (page, text) => {
+  await page.goto(`${base}#/people`);
+  await page.getByLabel('粘贴房间链接').fill(text);
+  await page.keyboard.press('Enter');
+};
+
+/** 换设备：旧的上面复制搬家链接，新的上面打开，房间、收下的人、约定都在，地址里不留东西 */
+const moving = async () => {
+  const [jia, yi] = [person('jiaaa', '阿甲', [0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1]), person('yiiii', '小乙', [4, 4, 3, 1, 3, 3, 1, 1, 1, 1, 1, 1])];
+  const [old, other, fresh] = await Promise.all([device(jia, { width: 1280, height: 800 }), device(yi, { width: 390, height: 844 }), device(null, { width: 390, height: 844 })]);
+  await other.goto(`${base}#/room`);
+  await paste(old, await copied(other, '复制我的链接'));
+  await old.getByRole('button', { name: '来人之前先说一声' }).click();
+  await old.getByText('谈好 1 件').waitFor();
+  await old.goto(`${base}#/room`);
+  await old.getByText('你收下的那间房也在里面').waitFor();
+  const link = await copied(old, '复制搬家链接');
+  await old.locator('.moving').screenshot({ path: `${OUT}/moving-old.png` });
+
+  await fresh.goto(link);
+  await fresh.getByRole('heading', { name: '把阿甲的房间搬到这台设备？' }).waitFor();
+  assert.equal(await fresh.evaluate(() => localStorage.getItem('awise-people')), null, '还没点就搬了');
+  await fresh.screenshot({ path: `${OUT}/moving-new.png` });
+  await fresh.getByRole('button', { name: '搬过来' }).click();
+  await fresh.getByRole('heading', { name: '阿甲的房间' }).waitFor();
+  assert.match(fresh.url(), /#\/room$/);
+  await fresh.reload();
+  await fresh.goto(`${base}#/with/yiiii`);
+  await fresh.getByText('谈好 1 件').waitFor();
+
+  // 已经有别的房间的设备：说清楚会换掉谁；说不搬就什么都不动
+  await paste(other, link);
+  await other.getByText('这台设备上现在是小乙的房间').waitFor();
+  await other.screenshot({ path: `${OUT}/moving-warn.png` });
+  await other.getByRole('button', { name: '先不搬' }).click();
+  await other.getByRole('heading', { name: '小乙的房间' }).waitFor();
+  await Promise.all([old, other, fresh].map((p) => p.close()));
+};
+
 /** 两个人来回一趟：甲挑好约定发过去，乙点开就看得到，改一条、同意剩下的发回来，甲看到哪条还没同意 */
 const pact = async () => {
-  const person = (id, name, answers) => ({ id, name, paint: 1, answers, weights: Array(12).fill(1), budget: null, currency: 0, movein: null, mates: null, room: 0, gender: 0, sameGender: false, year: 0, area: '', contact: '' });
   const [jia, yi] = [person('jiaaa', '阿甲', [0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1]), person('yiiii', '小乙', [4, 4, 3, 1, 3, 3, 1, 1, 1, 1, 1, 1])];
-  const enter = async (who, size) => {
-    const page = await open(size, 'zh-CN', { flags: ['--disable-3d-apis', '--disable-gpu'] });
-    await page.addInitScript((me) => localStorage.getItem('awise-me') || localStorage.setItem('awise-me', me), JSON.stringify(who));
-    await page.goto(base);
-    return page;
-  };
-  const [a, b] = await Promise.all([enter(jia, { width: 1280, height: 800 }), enter(yi, { width: 390, height: 844 })]);
-  const copied = async (page, button) => {
-    await page.getByRole('button', { name: button }).click();
-    await page.getByText('复制好了').waitFor();
-    return page.evaluate(() => navigator.clipboard.readText());
-  };
-  const paste = async (page, text) => {
-    await page.goto(`${base}#/people`);
-    await page.getByLabel('粘贴房间链接').fill(text);
-    await page.keyboard.press('Enter');
-  };
+  const [a, b] = await Promise.all([device(jia, { width: 1280, height: 800 }), device(yi, { width: 390, height: 844 })]);
 
   // 乙先把自己的房间发给甲
   await b.goto(`${base}#/room`);
@@ -252,7 +288,7 @@ const pact = async () => {
   assert.equal(await a.getByText('小乙挑了').count(), 0);
 
   // 转给第三个人：房间打得开，约定不是写给他的，不出现
-  const c = await enter(person('bingg', '小丙', yi.answers), { width: 390, height: 844 });
+  const c = await device(person('bingg', '小丙', yi.answers), { width: 390, height: 844 });
   await paste(c, first);
   await c.getByText('先谈这几件').waitFor();
   assert.equal(await c.getByText('阿甲挑了').count(), 0);
@@ -441,6 +477,7 @@ try {
     来回: back,
     平面: flat,
     约定: pact,
+    搬家: moving,
     重下: again,
     影子: shadow,
     进门: () => Promise.all([enter(100), enter(9000)]),

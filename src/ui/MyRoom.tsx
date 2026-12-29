@@ -1,13 +1,14 @@
 import { ArrowRight, Check, Copy, Share } from 'lucide-react';
 import { HABITS, lineCount, weightOf } from '../engine/habits';
 import type { FactKey } from '../engine/match';
+import { movingLink } from '../engine/moving';
 import { useI18n } from '../i18n';
 import type { Key } from '../i18n/dict';
 import { factText } from '../i18n/format';
 import { BOARD, project, spotOf } from '../room/frame';
 import { LAST, PICK } from '../route';
 import { useStore } from '../store';
-import { ByHand, Dots, Front, useShare } from './bits';
+import { ByHand, Dots, Front, useSend, useShare } from './bits';
 import { LiveRoom } from './LiveRoom';
 
 const FACTS: FactKey[] = ['budget', 'movein', 'mates', 'room', 'area', 'year', 'gender'];
@@ -77,6 +78,28 @@ export function MyRoom() {
           {t('room.edit', { what: t('with.facts') })}
         </a>
       </div>
+      <Moving />
     </Front>
+  );
+}
+
+/** 换设备：一条链接带走这台设备上的全部东西 */
+function Moving() {
+  const { t } = useI18n();
+  const all = useStore();
+  const url = movingLink(all, location.href);
+  const { send, sheet, copied, failed } = useSend(url, { title: t('move.title'), url });
+  const n = all.people.length;
+  return (
+    <section className="more moving">
+      <h2>{t('move.title')}</h2>
+      <p className="note">{t('move.note')}</p>
+      {n > 0 && <p className="note mind">{t(n === 1 ? 'move.private.1' : 'move.private', { n })}</p>}
+      <button className="text strong" onClick={send}>
+        {copied ? <Check /> : sheet ? <Share /> : <Copy />}
+        <span aria-live="polite">{t(copied ? 'room.copied' : sheet ? 'move.send' : 'move.copy')}</span>
+      </button>
+      {failed && <ByHand url={url} />}
+    </section>
   );
 }

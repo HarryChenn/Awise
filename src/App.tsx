@@ -6,6 +6,7 @@ import { spot, swap, useRoute } from './route';
 import { addPerson, get, setNext, useStore } from './store';
 import { Home } from './ui/Home';
 import { House } from './ui/House';
+import { Move } from './ui/Move';
 import { MyRoom } from './ui/MyRoom';
 import { People } from './ui/People';
 import { Setup } from './ui/Setup';
@@ -32,6 +33,8 @@ function Pages() {
   switch (route.at) {
     case 'open':
       return <Open code={route.code} />;
+    case 'move':
+      return <Move code={route.code} />;
     case 'set':
       return <Setup step={route.step} edit={false} />;
     case 'edit':
