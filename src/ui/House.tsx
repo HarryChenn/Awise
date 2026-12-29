@@ -58,7 +58,7 @@ export function House({ ids }: { ids: string[] }) {
       <p className="note tap">{t('with.tap')}</p>
       <header className="verdict">
         <h1 className="title" tabIndex={-1}>
-          {t(clash ? 'house.clash' : score >= GOOD ? 'house.great' : score >= 65 ? 'house.good' : 'house.far')}
+          {t(clash ? 'house.clash' : score >= GOOD || !talk.length ? 'house.great' : score >= 65 ? 'house.good' : 'house.far')}
         </h1>
         <p className="lead">{t('house.hard', { a: called(t, me, hard.a), b: called(t, me, hard.b), n: hard.m.score })}</p>
         <PlanLine all={all} />

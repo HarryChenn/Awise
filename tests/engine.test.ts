@@ -198,6 +198,55 @@ describe('配对', () => {
   });
 });
 
+describe('随机抽几千对，分数和直觉对得上', () => {
+  // 固定的种子：每次抽到的都是同一批，没过就能重来一遍
+  let seed = 7;
+  const pick = (n: number) => Math.floor(((seed = (seed * 16807) % 2147483647) / 2147483647) * n);
+  const pairs = Array.from({ length: 4000 }, (_, k) => {
+    const one = (answers: number[]) => person({ answers, weights: HABITS.map(() => [0, 1, 1, 1, 1, 2][pick(6)]), room: pick(4) });
+    const a = one(HABITS.map((h) => pick(optionCount(h))));
+    // 一半的人只差一档以内，像真会考虑住一起的
+    const b = one(HABITS.map((h, i) => (k % 2 ? pick(optionCount(h)) : Math.min(optionCount(h) - 1, Math.max(0, a.answers[i] + pick(3) - 1)))));
+    return [a, b] as const;
+  });
+  const say = ([a, b]: readonly [Profile, Profile]) => `${a.answers}/${a.weights}/${a.room} | ${b.answers}/${b.weights}/${b.room}`;
+
+  it('说了先谈谈，就一定列得出谈什么', () => {
+    for (const p of pairs) {
+      const m = match(...p);
+      if (verdict(m) !== 'great') expect(m.rows.some((r) => r.talk), say(p)).toBe(true);
+      else expect(Math.min(m.mine, m.theirs), say(p)).toBeGreaterThan(70);
+    }
+  });
+
+  it('一件事改得更像对方，分数不会更低', () => {
+    // 带朋友、放音乐除外：晚睡的那个开始带人、放音乐，就更吵了，掉一两分是对的
+    for (const p of pairs)
+      for (const [i, h] of HABITS.entries()) {
+        const [x, y] = [p[0].answers[i], p[1].answers[i]];
+        if (x === y || ['guests', 'music', 'pets', 'smoke', 'drink'].includes(h)) continue;
+        const closer = { ...p[1], answers: p[1].answers.map((v, j) => (j === i ? v + Math.sign(x - y) : v)) };
+        expect(match(p[0], closer).score, `${h}: ${say(p)}`).toBeGreaterThanOrEqual(match(...p).score);
+      }
+  });
+
+  it('更在意一件事，分数不会更高', () => {
+    for (const p of pairs) {
+      const i = pick(HABITS.length);
+      if (p[1].weights[i] === 2) continue;
+      const more = { ...p[1], weights: p[1].weights.map((w, j) => (j === i ? w + 1 : w)) };
+      expect(match(p[0], more).score, `${HABITS[i]}: ${say(p)}`).toBeLessThanOrEqual(match(...p).score);
+    }
+  });
+
+  it('平均下来，打扫、作息、音乐扣得比来往、做饭、学习多', () => {
+    const cost = new Map(HABITS.map((h) => [h, 0]));
+    for (const p of pairs) for (const r of match(...p).rows) cost.set(r.habit, cost.get(r.habit)! + r.cost);
+    const low = Math.max(...(['social', 'cook', 'study', 'wake'] as const).map((h) => cost.get(h)!));
+    for (const h of ['clean', 'sleep', 'music'] as const) expect(cost.get(h), h).toBeGreaterThan(low);
+  });
+});
+
 describe('几个人一起住', () => {
   const [me, ...pool] = samples('zh');
   it('最难的一对排最前，也把总分往下拉', () => {

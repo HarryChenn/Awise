@@ -26,18 +26,24 @@ On a phone you can add it to the home screen, where it opens like an app and wor
 
 ## How the score works
 
-![Two rooms side by side with a 48% score; numbers mark what to talk about, and the first item shows the same corner of both rooms](docs/compare.en.jpg)
+![Two rooms side by side with a 45% score; numbers mark what to talk about, and the first item shows the same corner of both rooms](docs/compare.en.jpg)
 
 - Fit has a direction. Someone tidy living with someone messy minds a lot; the messy one only gets nagged. So each person has their own happiness score.
 - Everyone starts at 100. Each habit takes points off depending on how far apart you are and how much you care: *Whatever* counts 0.25, *Matters* 1, *Dealbreaker* 1.8. The further apart, the faster it adds up, so one big problem costs more than several small ones.
+- Cleaning, bedtime and music count 1.2 times as much, and how close you want to be counts 0.8. Student surveys keep putting cleanliness, sleep schedules and noise at the top of roommate conflicts (see below).
 - The total is 70% the less happy person and 30% the other. Each item shows how many points it cost.
 - Hitting a dealbreaker halves the score and caps it at 49%, and every further one lowers it again. Answers like “I won’t live with a smoker” are dealbreakers by themselves. So is “Same gender only” when the other person isn't.
 - Bedtimes depend on the rest: a late sleeper who plays music out loud costs more than one on headphones, and sharing a bedroom costs more than having your own.
-- 85% and up says “You’d get along”. That line comes from the first version in 2022.
+- 85% and up says “You’d get along”. That line comes from the first version in 2022. Below it there is always something listed to talk about: if no single habit is far apart, it is the two that cost the most. If neither of you cares about anything you differ on, you get along at any score.
 - For a group, every pair is compared. The hardest pair counts for 60% and the average for 40%.
 - Rent, dates and number of roommates stay out of the percentage. They are listed separately as matching or not, with the rent and date that would work for everyone.
 
 How well each pair of answers fits is written in the `FIT` tables in `src/engine/habits.ts`. The numbers are common-sense choices and have not been calibrated against real roommates.
+
+The order of what matters most follows two studies. We could only read them through search excerpts, not in full, so we took the order from them and no numbers:
+
+- [Peer Relations Study Group, University of Wisconsin–Madison, 2016](https://prsg.education.wisc.edu/wp-content/uploads/2016/11/Highlights-Roommate-hassles-Oct2016.pdf): 503 students in residence halls. Cleanliness, noise while sleeping or studying, and different sleep schedules are among the top sources of conflict.
+- [Roje, Britvić and Tonković Grabovac, *Review of Psychology*, 2014](https://hrcak.srce.hr/128170): Croatian students. Attitudes to neatness and habits such as bringing guests into shared space matter for getting along, not personality alone.
 
 ## Where your answers go
 
