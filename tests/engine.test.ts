@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FINAL, FIT, Habit, HABITS, lineCount, optionCount } from '../src/engine/habits';
 import { house, houses } from '../src/engine/house';
 import { CLASH_CAP, could, facts, match, plan, verdict } from '../src/engine/match';
-import { blank, dateToDays, daysToDate, doorNumber, isDone, Profile } from '../src/engine/profile';
+import { blank, dateToDays, daysToDate, doorNumber, isDone, newId, Profile } from '../src/engine/profile';
 import { decode, encode, findRoom, findRooms, linkOf } from '../src/engine/link';
 import { isSample, samples } from '../src/engine/samples';
 import { traits } from '../src/engine/traits';
@@ -305,6 +305,15 @@ describe('房间链接', () => {
       expect(decode(bad), bad).toBeNull();
     // 乱码的文字
     expect(decode(code.replace(/\.[^.]*$/, '._____'))).toBeNull();
+  });
+
+  it('新编号都用字母开头，链接丢了第一个字也不会错认成别的房间；以前数字开头的照样认', () => {
+    for (let k = 0; k < 2000; k++) {
+      const p = person({ id: newId() });
+      expect(p.id).toMatch(/^[a-z][0-9a-z]{4}$/);
+      expect(decode(encode(p).slice(1)), p.id).toBeNull();
+    }
+    for (const id of ['1ok0x', '2ab3c', '00000']) expect(decode(encode(person({ id })))?.id).toBe(id);
   });
 
   it('名字里的换行和超长的字会收拾干净', () => {

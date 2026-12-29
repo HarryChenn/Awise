@@ -35,8 +35,9 @@ export interface Profile {
   contact: string;
 }
 
+/** 第一位只用字母：用了 1 的话，链接丢了开头的版本号，剩下的会被当成第 1 版，答案错开一位 */
 export const newId = () =>
-  Array.from({ length: 5 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
+  Array.from({ length: 5 }, (_, i) => (i ? Math.floor(Math.random() * 36) : 10 + Math.floor(Math.random() * 26)).toString(36)).join('');
 
 export const blank = (): Profile => ({
   id: newId(),
