@@ -201,8 +201,12 @@ export function Seg<V extends string | number | null>({ label, bare, value, opti
 
 const SENT = 'awise-sent';
 
-/** 手机上弹系统的分享菜单，电脑上复制。text 是复制的字，card 是给分享菜单的 */
-export function useSend(text: string, card: ShareData, after: () => void = () => {}) {
+const plain = (s: string) => s.replaceAll('\u00a0', ' ');
+
+/** 手机上弹系统的分享菜单，电脑上复制。shown 是要复制的字，card 是给分享菜单的 */
+export function useSend(shown: string, card: ShareData, after: () => void = () => {}) {
+  // 页面上为了不断行用的空格，发到聊天里换回普通的
+  const text = plain(shown);
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -245,7 +249,7 @@ export function useShare(me: Profile, { offer, words }: { offer?: Offer; words?:
   const code = encode(me);
   const url = linkOf(me, location.href, offer);
   const text = words ? words(url) : url;
-  const sender = useSend(text, words ? { text } : { title: t('room.title', { name: me.name }), url }, () => {
+  const sender = useSend(text, words ? { text: plain(text) } : { title: t('room.title', { name: me.name }), url }, () => {
     if (!text.includes(url)) return;
     save(SENT, code);
     setSent(code);

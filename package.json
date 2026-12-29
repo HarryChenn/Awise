@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "smoke": "node tests/smoke.mjs",
+    "look": "node tools/look.mjs",
     "covers": "node tools/covers.mjs",
     "logo": "node tools/logo.mjs",
     "share": "node tools/share.mjs"

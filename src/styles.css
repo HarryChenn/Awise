@@ -718,8 +718,11 @@ strong, b {
   }
 }
 
+/* 和下面的标题对齐 */
 .tap {
-  margin-top: 0.7rem;
+  max-width: 1180px;
+  margin: 0.7rem auto 0;
+  text-wrap: pretty;
 }
 
 .pin {
@@ -1154,6 +1157,13 @@ strong, b {
   gap: 0.6rem;
 }
 
+/* 英文长，手机上并排放不下（Grad student、Not saying） */
+@media (max-width: 480px) {
+  .pair:lang(en) {
+    grid-template-columns: 1fr;
+  }
+}
+
 .tick {
   display: flex;
   align-items: center;
@@ -1309,6 +1319,12 @@ strong, b {
 }
 
 /* 最能说明这个人的几件事 */
+/* 中文只在标点和空格后面断行，不把「来往」拆成两行 */
+.crates a > span, .duos .why {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
 .traits {
   font-size: 0.92rem;
   text-wrap: pretty;
@@ -1588,15 +1604,17 @@ strong, b {
   margin: 0.7rem 0 0.6rem;
 }
 
+/* 答案一行放不下就整句挪到名字下面 */
 .peeks p > span:last-child {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.45rem;
   margin-top: 0.4rem;
   color: var(--soft);
   line-height: 1.4;
 }
 
 .peeks b {
-  margin-left: 0.2rem;
   color: var(--ink);
   font-weight: 500;
 }
@@ -2007,6 +2025,11 @@ strong, b {
   .floor-many .score {
     right: var(--edge);
     transform: translate(0, 30%);
+  }
+
+  /* 分数压下来一截，这行字给它让开 */
+  .floor-many + .tap {
+    padding-right: calc(clamp(76px, 11vw, 136px) + 0.8rem);
   }
 
   .ticks {
