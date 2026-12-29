@@ -110,6 +110,11 @@ const visit = async (link) => {
   await b.getByRole('heading', { name: '阿甲的房间' }).waitFor();
   assert.equal(await b.getByText('不抽，也不和抽烟的人住').isVisible(), false, '没布置就先看到了对方的答案');
   await b.screenshot({ path: `${OUT}/visit.png` });
+  // 房间里的东西点一下，才写出是怎么答的
+  const room = await b.locator('.visit .room').boundingBox();
+  await b.mouse.click(room.x + room.width * 0.386, room.y + room.height * 0.48);
+  await b.locator('.tags').getByText('不抽，也不和抽烟的人住').waitFor();
+  await b.screenshot({ path: `${OUT}/visit-tag.png` });
   await b.getByRole('button', { name: '布置我的房间' }).click();
   await furnish(b, '小乙', [4, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1]);
   await b.getByRole('heading', { name: '碰到底线了' }).waitFor();
@@ -278,10 +283,10 @@ const shadow = async () => {
   await page.waitForSelector('.live[data-ready=true]');
   const jump = await page.evaluate(async () => {
     const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
-    // 窗和吊灯之间、架子上面的那块后墙
+    // 窗帘和吊灯之间、架子上面的那块后墙
     const wall = () => {
       const g = document.querySelector('.live canvas');
-      c.drawImage(g, g.width * 0.28, g.height * 0.13, g.width * 0.1, g.height * 0.12, 0, 0, 1, 1);
+      c.drawImage(g, g.width * 0.38, g.height * 0.1, g.width * 0.1, g.height * 0.15, 0, 0, 1, 1);
       return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3);
     };
     const watch = async (ms) => {

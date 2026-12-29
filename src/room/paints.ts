@@ -1,44 +1,51 @@
 /**
- * 一间房一个颜色刷到底：墙、地、大件家具都是同一个颜色的深浅，只有你的答案用 pop、pop2 和 pale。
+ * 墙是主人自己挑的颜色，家具是木头、白漆、亚麻这些真东西本来的颜色，不跟着墙走，
+ * 这样摆在前面的东西才看得出来。pop、pop2 是布和搪瓷的颜色，只给答案用。
  * 个数和 engine/profile.ts 的 PAINT_COUNT 对应；次序写在链接里，只能调色，不能换位置。
  */
 export interface Paint {
   wall: string;
-  /** 地砖两色，深浅只差一点 */
-  floor: string; tile: string;
-  /** 床架、柜子、门 */
-  body: string;
-  /** 椅子、矮桌：同色里最深的一档 */
-  deep: string;
-  /** 被子、地毯：同色里最浅的一档 */
-  soft: string;
-  /** 带一点墙色的白 */
-  pale: string;
-  /** 撞色，答案专用 */
+  /** 地板、家具的木头 */
+  floor: string; wood: string;
+  /** 地毯：底色、花纹 */
+  rug: string; line: string;
   pop: string; pop2: string;
-  leaf: string;
-  /** 带一点墙色的黑 */
-  ink: string;
 }
 /** 底线专用的红，八种墙漆都一样 */
-export const RED = '#d5341c';
+export const RED = '#cf2e1a';
 
-/** 窗外：天、太阳或月亮、它有多高、楼里亮了多少灯。跟着「几点睡」走，没答之前用 SKY[1] */
+/** 哪间房都一样的颜色 */
+export const PLAIN = {
+  white: '#e9e5dc', linen: '#d9cfbd', sheet: '#e8e4db', cabinet: '#dfd9cd', stone: '#cbc5b9',
+  steel: '#c3c6c8', brass: '#c79f58', black: '#1f1d1c', iron: '#34302d',
+  leaf: '#4c7a43', dark: '#2f5232', clay: '#b9653f', kraft: '#bd8d58', cork: '#c99e6d', paper: '#fbf8f0',
+  wine: '#20301f', amber: '#9a5418', clear: '#dfe9e4',
+} as const;
+
+/** 窗外：天的上头和天边、太阳或月亮、它有多高、楼里亮了多少灯。跟着「几点睡」走，没答之前用 SKY[1] */
 export const SKY = [
-  { air: '#ffe3b3', disc: '#ff9d57', high: 0.4, lights: 0 },
-  { air: '#cfe7f3', disc: '#fff6dc', high: 0.72, lights: 0 },
-  { air: '#ffb184', disc: '#ff5b3a', high: 0.28, lights: 0.4 },
-  { air: '#33468a', disc: '#f6ecd2', high: 0.6, lights: 1 },
-  { air: '#141d45', disc: '#f6ecd2', high: 0.78, lights: 1 },
+  { air: '#8fc0e2', glow: '#ffe0ae', disc: '#fff0c4', high: 0.42, lights: 0 },
+  { air: '#7db6e4', glow: '#dcecf6', disc: '#ffffff', high: 0.8, lights: 0 },
+  { air: '#6f7fb0', glow: '#ff9a5c', disc: '#ffcf8a', high: 0.3, lights: 0.55 },
+  { air: '#141f45', glow: '#46538a', disc: '#f4ecd6', high: 0.7, lights: 1 },
+  { air: '#070c20', glow: '#1c2650', disc: '#f4ecd6', high: 0.82, lights: 0.7 },
+];
+
+/** 猫的毛色：底色、花纹、浅的地方。stripe 是虎斑有多重，0 是一块一块的花 */
+export const COATS = [
+  { base: '#c8772f', dark: '#8a4316', light: '#f1d3a4', stripe: 1 },
+  { base: '#2b2826', dark: '#171514', light: '#3a3532', stripe: 0.2 },
+  { base: '#8f8a83', dark: '#45403b', light: '#e8e3da', stripe: 1 },
+  { base: '#e9dfcf', dark: '#b8662c', light: '#fbf7ef', stripe: 0 },
 ];
 
 export const PAINTS: Paint[] = [
-  { wall: '#e8d9bd', floor: '#d3b48a', tile: '#dcc19b', body: '#dcc6a0', deep: '#a97c4f', soft: '#f6ecd9', pale: '#fffaf0', pop: '#dc4a2a', pop2: '#2f5196', leaf: '#4d7350', ink: '#2b211a' },
-  { wall: '#a9bb98', floor: '#7f966f', tile: '#8ba27b', body: '#93a983', deep: '#4f6845', soft: '#dbe4cd', pale: '#f8f7ec', pop: '#ef6237', pop2: '#f3bcb4', leaf: '#3f6a42', ink: '#1f2a1b' },
-  { wall: '#cf7d58', floor: '#a9573a', tile: '#b56243', body: '#bd6a48', deep: '#7a3420', soft: '#f0c5a6', pale: '#fdf1e4', pop: '#9fd0dc', pop2: '#f4cf6b', leaf: '#3d5f45', ink: '#34150d' },
-  { wall: '#33598a', floor: '#223f68', tile: '#294975', body: '#426a9c', deep: '#1b3660', soft: '#9dbbd9', pale: '#eef3f7', pop: '#ff8a3c', pop2: '#f6c3c4', leaf: '#5fa184', ink: '#0d1828' },
-  { wall: '#e4b13f', floor: '#c48823', tile: '#cf952f', body: '#d39d2d', deep: '#8a5912', soft: '#f8e2a4', pale: '#fff8e6', pop: '#2b50a8', pop2: '#e8593a', leaf: '#3f7150', ink: '#33220a' },
-  { wall: '#e9aba3', floor: '#cd7f78', tile: '#d68c84', body: '#dd958d', deep: '#96423f', soft: '#fadbd5', pale: '#fff5f1', pop: '#c5341f', pop2: '#35694f', leaf: '#35694f', ink: '#3b1416' },
-  { wall: '#416a52', floor: '#294a39', tile: '#315543', body: '#527f64', deep: '#1e4336', soft: '#aecbb0', pale: '#f2f4e8', pop: '#f59fa6', pop2: '#f0bf4c', leaf: '#7fb074', ink: '#0f1f18' },
-  { wall: '#a8c8de', floor: '#769dbb', tile: '#84aac6', body: '#8fb5cf', deep: '#3d6685', soft: '#e0edf5', pale: '#fbfdfe', pop: '#ea5530', pop2: '#f4c645', leaf: '#3f7d62', ink: '#14283a' },
+  { wall: '#e3d6bd', floor: '#c39a69', wood: '#a8764a', rug: '#efe8d9', line: '#b5a180', pop: '#cc4a2a', pop2: '#2d5b93' },
+  { wall: '#a3b494', floor: '#c49c6e', wood: '#b98757', rug: '#efeadc', line: '#7c8f6b', pop: '#dc6234', pop2: '#e9b9aa' },
+  { wall: '#c67b57', floor: '#8a5d3d', wood: '#7c5033', rug: '#f0e2ce', line: '#a65c3d', pop: '#2c7f8a', pop2: '#efcb7c' },
+  { wall: '#35577f', floor: '#ad7f55', wood: '#b88856', rug: '#e6e4de', line: '#5d7ea6', pop: '#f08838', pop2: '#f1c3bd' },
+  { wall: '#dcab42', floor: '#9b6c44', wood: '#855735', rug: '#f4ead0', line: '#b98a2c', pop: '#2a4f9e', pop2: '#d9583a' },
+  { wall: '#dfa59b', floor: '#c2966b', wood: '#a87750', rug: '#f6ebe4', line: '#c07f76', pop: '#b93324', pop2: '#2f6d52' },
+  { wall: '#41664f', floor: '#b78a5c', wood: '#bb8c5a', rug: '#eae8da', line: '#64896f', pop: '#ee9398', pop2: '#ecb84f' },
+  { wall: '#a3c1d6', floor: '#cba679', wood: '#b88a5c', rug: '#f3f0e8', line: '#7ea3bd', pop: '#de5531', pop2: '#efbf45' },
 ];

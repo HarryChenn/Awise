@@ -3,6 +3,7 @@ import { houses } from '../engine/house';
 import { match, Match } from '../engine/match';
 import { isDone, Profile } from '../engine/profile';
 import { samples } from '../engine/samples';
+import { traits } from '../engine/traits';
 import { Lang, T, useI18n } from '../i18n';
 import { factText, listText } from '../i18n/format';
 import { useStore } from '../store';
@@ -67,6 +68,7 @@ function Grid({ list }: { list: Profile[] }) {
               <strong>{p.name}</strong>
               {m && <b>{m.score}%</b>}
             </span>
+            <span className="traits">{traits(p).map((k) => t(`s.${k}`)).join(' · ') || t('s.none')}</span>
             {m && <span className={hits(m) ? 'why hit' : 'why'}>{reason(t, lang, m)}</span>}
             <span className="note">{[factText(t, lang, p, 'area'), factText(t, lang, p, 'budget')].filter(Boolean).join(' · ')}</span>
           </a>

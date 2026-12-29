@@ -5,6 +5,7 @@ import { CLASH_CAP, could, facts, match, plan, verdict } from '../src/engine/mat
 import { blank, dateToDays, daysToDate, doorNumber, isDone, Profile } from '../src/engine/profile';
 import { decode, encode, findRoom, findRooms, linkOf } from '../src/engine/link';
 import { isSample, samples } from '../src/engine/samples';
+import { traits } from '../src/engine/traits';
 
 const person = (over: Partial<Profile> = {}): Profile => ({
   ...blank(),
@@ -328,5 +329,20 @@ describe('零碎', () => {
         expect(isDone(p) && isSample(p.id)).toBe(true);
         expect(decode(encode(p))).toEqual(p);
       }
+  });
+});
+
+describe('一眼看出这个人的几件事', () => {
+  it('答得都不特别就不写；自己标了底线的排最前；最多三条', () => {
+    expect(traits(person())).toEqual([]);
+    const p = set(person(), 'answers', { pets: 0, clean: 3, cook: 0, sleep: 4, wake: 4 });
+    expect(traits(p)).toEqual(['pets.0', 'clean.3', 'sleep.4']);
+    expect(traits(set(p, 'weights', { cook: 2 }))).toEqual(['cook.0', 'pets.0', 'clean.3']);
+    // 不和抽烟的人住，这句话本身就是底线
+    expect(traits(set(p, 'answers', { smoke: 3 }))[0]).toBe('smoke.3');
+  });
+  it('示例里七个人各有两三条，剩下那个样样居中，一条没有', () => {
+    expect(samples('zh').map((p) => traits(p).length >= 2)).toEqual([true, true, true, true, true, true, true, false]);
+    expect(traits(samples('zh')[7])).toEqual([]);
   });
 });

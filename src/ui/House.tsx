@@ -7,7 +7,7 @@ import { useI18n } from '../i18n';
 import type { Key } from '../i18n/dict';
 import { listText } from '../i18n/format';
 import { useStore } from '../store';
-import { Nav, Room } from './bits';
+import { Nav, Room, Tags } from './bits';
 import { Home } from './Home';
 import { called } from './People';
 import { hits, PlanLine, Score } from './With';
@@ -48,12 +48,14 @@ export function House({ ids }: { ids: string[] }) {
       <div className="floor floor-many" data-n={all.length}>
         {all.map((p) => (
           <Room key={p.id} look={p}>
+            <Tags look={p} />
             <span className="who">{called(t, me, p)}</span>
           </Room>
         ))}
         <Score n={score} clash={clash} />
       </div>
 
+      <p className="note tap">{t('with.tap')}</p>
       <header className="verdict">
         <h1 className="title" tabIndex={-1}>
           {t(clash ? 'house.clash' : score >= GOOD ? 'house.great' : score >= 65 ? 'house.good' : 'house.far')}

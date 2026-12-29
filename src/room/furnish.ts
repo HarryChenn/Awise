@@ -1,237 +1,18 @@
 import * as THREE from 'three';
 import type { Habit } from '../engine/habits';
-import { AJAR, ALARMS, BED, BLINDS, BOARD, COUNTER, D, DOOR, DOORWAY, H, HIGH, HOURS, LAMP, LOW, MID, SEATS, W, WINDOW } from './frame';
-import {
-  arch, ball, box, column, crumple, cut, cyl, drawn, drum, fluted, glass, glow, group, lay, mat, pill, plane, printed, put, ring, rng, rope, tablet, turned,
-} from './kit';
-import { Paint, RED } from './paints';
+import { AJAR, ALARMS, BED, CLEAR, COUNTER, CURTAINS, DESK, DESKTOP, DOOR, DOORWAY, H, HIGH, HOURS, LOW, MID, NEST, NIGHT, PET_SIGN, SEATS, SMOKE_SIGN, TABLE, TUNES, WINDOW } from './frame';
+import { BACK } from './house';
+import { ball, blade, box, clay, crumple, curtain, cushion, cut, cyl, drawn, drum, furry, group, laid, mesh, pill, plane, printed, put, ring, rope, sheet, tablet, turned } from './kit';
+import { COATS, Paint, PLAIN as C, RED } from './paints';
+import { rng } from './seed';
+import { cloth, glass, glow, leafy, mat, wood } from './stuff';
 
 /**
- * 当舞台布景来做，不装真：
- * 房子和大件家具都是墙的颜色，只分深浅；你的答案才用撞色（p.pop、p.pop2）和白（p.pale）。
- * 东西沿三条竖线对齐：床和窗、灶台和吊灯、门和钟。造型只用拱、圆柱、厚板这几样。
+ * 十二件事，每个答案一样东西。东西按真的样子做，但是挑一眼认得出的、比真的略大一点：
+ * 房间缩到手机上也要看得出是什么。同一件事的几个答案要一看就不一样，不靠数杯子。
  */
 
-const BACK = -D / 2;
-
 type P3 = [number, number, number];
-
-/* ---------- 房子本身 ---------- */
-
-/** 拱形的框：外面一圈减掉里面一圈，下面敞着 */
-const archBand = (w: number, h: number, band: number, depth: number, m: THREE.Material) => {
-  const s = new THREE.Shape();
-  const [a, b] = [w / 2 + band, w / 2];
-  const y = h - w / 2;
-  s.moveTo(-a, 0);
-  s.lineTo(-a, y);
-  s.absarc(0, y, a, Math.PI, 0, true);
-  s.lineTo(a, 0);
-  s.lineTo(b, 0);
-  s.lineTo(b, y);
-  s.absarc(0, y, b, 0, Math.PI, false);
-  s.lineTo(-b, 0);
-  s.closePath();
-  return cut(s, depth, m, 0.014);
-};
-
-export function shell(p: Paint) {
-  const g = new THREE.Group();
-  const T = 0.16;
-  // 墙都往外多出一截，互相压住，墙角才不漏光
-  const o = 0.3;
-  const wall = new THREE.MeshStandardMaterial({ color: p.wall, roughness: 0.94, shadowSide: THREE.DoubleSide });
-
-  const face = new THREE.Shape();
-  face.moveTo(-W / 2 - o, -0.01);
-  face.lineTo(W / 2 + o, -0.01);
-  face.lineTo(W / 2 + o, H + o);
-  face.lineTo(-W / 2 - o, H + o);
-  for (const [l, r, b, t] of [DOOR, WINDOW]) {
-    const x = (l + r) / 2;
-    const w = (r - l) / 2;
-    const hole = new THREE.Path();
-    hole.moveTo(l, b);
-    hole.lineTo(l, t - w);
-    hole.absarc(x, t - w, w, Math.PI, 0, true);
-    hole.lineTo(r, b);
-    face.holes.push(hole);
-  }
-  const back = new THREE.Mesh(new THREE.ExtrudeGeometry(face, { depth: T, bevelEnabled: false, curveSegments: 40 }), wall);
-  put(back, [0, 0, BACK - T]);
-  const side = (x: number) => put(new THREE.Mesh(new THREE.BoxGeometry(o, H + o, D + o), wall), [x, (H + o) / 2, -o / 2]);
-  const roof = put(new THREE.Mesh(new THREE.BoxGeometry(W + o * 2, o, D + o), wall), [0, H + o / 2, -o / 2]);
-
-  // 大块地砖，两色只差一点
-  const tiles = drawn(256, 256, (c) => {
-    c.fillStyle = p.floor;
-    c.fillRect(0, 0, 256, 256);
-    c.fillStyle = p.tile;
-    c.fillRect(0, 0, 128, 128);
-    c.fillRect(128, 128, 128, 128);
-  });
-  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
-  tiles.repeat.set(4, 4.17);
-  const floor = put(new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, D + 1.6), new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.42 })), [0, -0.06, -0.8]);
-  for (const m of [back, side(-W / 2 - o / 2), side(W / 2 + o / 2), floor, roof]) {
-    m.receiveShadow = true;
-    m.castShadow = m !== floor;
-    g.add(m);
-  }
-
-  const trim = mat(p.body, 'satin');
-  const [dl, dr, , dt] = DOOR;
-  const [wl, wr, wb, wt] = WINDOW;
-  g.add(
-    put(archBand(dr - dl, dt, 0.085, 0.05, trim), [DOORWAY, 0, BACK - 0.005]),
-    put(archBand(wr - wl, wt - wb, 0.07, 0.05, trim), [BED, wb, BACK - 0.005]),
-    put(box(wr - wl + 0.3, 0.07, 0.26, trim, 0.034), [BED, wb - 0.035, BACK + 0.09]),
-    // 窗只留一根竖梃
-    put(box(0.035, wt - wb, 0.04, trim, 0.012), [BED, (wb + wt) / 2, BACK - 0.1]),
-  );
-
-  // 门外：开多大的门，就露出多大一块撞色
-  const hall = new THREE.MeshStandardMaterial({ color: p.pop2, emissive: p.pop2, emissiveIntensity: 0.62 });
-  g.add(
-    put(plane(1.9, H, hall), [DOORWAY, H / 2, BACK - 1.45]),
-    put(plane(1.4, H, hall), [DOORWAY + 0.8, H / 2, BACK - 0.8], [0, -Math.PI / 2, 0]),
-    put(plane(1.4, H, hall), [DOORWAY - 0.85, H / 2, BACK - 0.8], [0, Math.PI / 2, 0]),
-    put(plane(1.7, 1.5, hall), [DOORWAY, H - 0.6, BACK - 0.8], [Math.PI / 2, 0, 0]),
-  );
-  return g;
-}
-
-/** 谁家都有的：床、床头柜、灶台、桌椅、地毯 */
-export function basics(p: Paint, seed: number) {
-  const g = new THREE.Group();
-  const body = mat(p.body, 'satin');
-  const deep = mat(p.deep, 'satin');
-  const soft = mat(p.soft);
-  const pale = mat(p.pale);
-  const ink = mat(p.ink);
-
-  // 床：拱形床头正对着窗
-  g.add(
-    put(cut(arch(1.34, 1.14, new THREE.Shape()), 0.12, body, 0.04), [BED, 0, BACK + 0.01]),
-    put(box(1.02, 0.08, 1.8, ink), [BED, 0.04, -0.56]),
-    put(box(1.24, 0.24, 2.0, body, 0.07), [BED, 0.2, -0.54]),
-    put(box(1.14, 0.2, 1.9, pale, 0.085), [BED, 0.4, -0.54]),
-    put(box(1.21, 0.17, 1.32, soft, 0.08), [BED, 0.455, -0.2]),
-    put(box(1.22, 0.075, 0.24, pale, 0.036), [BED, 0.525, -0.78]),
-    put(pill(0.115, 0.74, pale), [BED, 0.6, -1.34], [0, 0, Math.PI / 2]),
-    put(box(0.44, 0.3, 0.13, deep, 0.062), [BED - 0.12, 0.66, -1.16], [-0.42, 0.12, 0.05]),
-  );
-
-  // 床头柜：一截带棱的柱子
-  g.add(put(column(0.19, 0.44, 20, body), [NIGHT[0], 0, NIGHT[2]]), put(drum(0.215, 0.045, body, 0.02), [NIGHT[0], 0.43, NIGHT[2]]));
-
-  // 灶台：正面一排圆棱，上面一块厚板
-  g.add(
-    put(box(0.96, 0.07, 0.4, ink), [MID, 0.035, BACK + 0.24]),
-    put(fluted(1.04, 0.74, 0.5, 14, body), [MID, 0.06, BACK + 0.27]),
-    put(lay(tablet(1.18, 0.58, 0.07), 0.065, deep, 0.018), [MID, 0.796, BACK + 0.29]),
-  );
-
-  // 桌子：一块跑道形的厚板，两根粗柱子
-  g.add(put(lay(tablet(0.62, 1.44, 0.3), 0.065, body, 0.022), [DESK, 0.69, 0.05]), put(drum(0.1, 0.7, body, 0.02), [DESK, 0, -0.42]), put(drum(0.1, 0.7, body, 0.02), [DESK, 0, 0.5]));
-
-  // 椅子：四条粗腿，一圈靠背
-  const hug = new THREE.Shape();
-  const sweep = 1.25;
-  hug.absarc(0, 0, 0.26, Math.PI - sweep, Math.PI + sweep, false);
-  hug.absarc(0, 0, 0.19, Math.PI + sweep, Math.PI - sweep, true);
-  g.add(
-    put(group(put(drum(0.235, 0.1, deep, 0.045), [0, 0.36, 0]), put(lay(hug, 0.4, deep, 0.03), [0, 0.4, 0]), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => put(drum(0.05, 0.4, deep, 0.02), [x * 0.135, 0, z * 0.135]))), [1.44, 0, 0.08], [0, -0.12, 0]),
-  );
-
-  const rug = new THREE.MeshStandardMaterial({ map: rugArt(p, seed), roughness: 1 });
-  g.add(put(cyl(0.98, 0.985, 0.026, rug, 96), [MID, 0.013, 0.44], [0, -0.35, 0]));
-  return g;
-}
-/** 床头柜顶上、书桌中线 */
-const NIGHT: P3 = [-0.76, 0.475, BACK + 0.26];
-const DESK = W / 2 - 0.34;
-const DESKTOP = 0.755;
-
-/** 每家的地毯不一样：偏心圆、对半错开、四分之一圆、宽条。只用墙的同色 */
-export const rugArt = (p: Paint, seed: number) =>
-  drawn(1024, 1024, (c) => {
-    const disc = (x: number, y: number, r: number, color: string, a = 0, b = Math.PI * 2) => {
-      c.fillStyle = color;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.arc(x, y, r, a, b);
-      c.fill();
-    };
-    c.fillStyle = p.soft;
-    c.fillRect(0, 0, 1024, 1024);
-    if (seed % 4 === 0) {
-      disc(512, 512, 430, p.body);
-      disc(440, 512, 330, p.soft);
-      disc(368, 512, 220, p.deep);
-    } else if (seed % 4 === 1) {
-      c.fillStyle = p.body;
-      c.fillRect(0, 0, 1024, 512);
-      disc(330, 512, 250, p.soft, Math.PI, 0);
-      disc(694, 512, 250, p.deep, 0, Math.PI);
-    } else if (seed % 4 === 2) {
-      const q = 256;
-      for (let y = 0; y < 4; y++)
-        for (let x = 0; x < 4; x++) {
-          const k = (x + y * 3) % 4;
-          disc((x + (k % 2)) * q, (y + (k >> 1)) * q, q * 0.98, (x + y) % 2 ? p.deep : p.body, [0, Math.PI / 2, -Math.PI / 2, Math.PI][k], [0, Math.PI / 2, -Math.PI / 2, Math.PI][k] + Math.PI / 2);
-        }
-    } else {
-      for (let i = 0; i < 4; i++) {
-        c.fillStyle = i % 2 ? p.deep : p.body;
-        c.fillRect(110 + i * 230, 0, 110, 1024);
-      }
-    }
-  });
-
-/** 留言板：版画是摆设，红纸条一张就是一条底线 */
-export const board = (p: Paint, lines: number, seed: number) => {
-  const r = rng(seed);
-  const g = group(cut(tablet(1.12, 0.8, 0.12), 0.05, mat(p.body, 'satin'), 0.02), put(cut(tablet(1.0, 0.68, 0.075), 0.012, mat(p.soft), 0.004), [0, 0, 0.044]));
-  const pin = (o: THREE.Object3D, x: number, y: number, top: number) => {
-    g.add(put(group(o, put(ball(0.016, mat(p.ink, 'gloss')), [0, top, 0.01])), [x, y, 0.06], [0, 0, (r() - 0.5) * 0.12]));
-  };
-  // 小版画：一个圆、一道山
-  const print = (w: number, h: number, i: number) => {
-    const [paper, sun, hill] = [[p.pale, p.pop, p.deep], [p.pop2, p.pale, p.pop], [p.deep, p.pop2, p.soft]][(seed + i) % 3];
-    const art = drawn(192, 256, (c) => {
-      c.fillStyle = paper;
-      c.fillRect(0, 0, 192, 256);
-      c.fillStyle = sun;
-      c.beginPath();
-      c.arc(96, 100, 52, 0, 7);
-      c.fill();
-      c.fillStyle = hill;
-      c.beginPath();
-      c.arc(i % 2 ? 40 : 150, 270, 120, 0, 7);
-      c.fill();
-    });
-    return put(plane(w, h, new THREE.MeshStandardMaterial({ map: art, roughness: 0.8 })), [0, 0, 0.003]);
-  };
-  // 红纸条从左边排起；版画往右让，纸条太多就不挂了
-  const cols = Math.ceil(lines / 3);
-  const step = Math.min(0.24, 0.86 / Math.max(cols, 1));
-  for (let i = 0; i < lines; i++) pin(box(0.2, 0.17, 0.006, mat(RED), 0.002), -0.36 + Math.floor(i / 3) * step, 0.21 - (i % 3) * 0.21, 0.055);
-  if (cols < 2) pin(print(0.3, 0.4, 0), 0.28, 0.06, 0.165);
-  if (cols < 2) pin(print(0.18, 0.24, 1), 0.0, -0.14, 0.09);
-  if (!cols) pin(box(0.17, 0.22, 0.004, mat(p.pale), 0.001), -0.3, 0.1, 0.08);
-  return put(g, BOARD, [0, -Math.PI / 2, 0]);
-};
-
-/** 吊灯单独拿出来，天黑了要亮 */
-export function pendant(p: Paint, shade: THREE.MeshStandardMaterial) {
-  const lamp = ball(0.25, shade);
-  lamp.castShadow = false;
-  return put(group(lamp, put(cyl(0.006, 0.006, 0.6, mat(p.ink)), [0, 0.5, 0]), put(drum(0.075, 0.05, mat(p.deep, 'satin')), [0, 0.225, 0])), LAMP);
-}
-
-/* ---------- 十二件事，每个答案一样东西 ---------- */
-
 export interface Whose {
   p: Paint;
   door: string;
@@ -239,555 +20,970 @@ export interface Whose {
 }
 type Make = (o: Whose) => THREE.Object3D;
 
-const bottle = (color: string, label: string, h: number, r = 0.046) =>
-  group(
-    turned([[0, 0], [r - 0.006, 0], [r, 0.008], [r, h * 0.56], [r * 0.86, h * 0.64], [0.018, h * 0.76], [0.016, h * 0.97], [0.021, h * 0.97], [0.021, h], [0, h]], mat(color, 'gloss')),
-    put(cyl(r + 0.001, r + 0.001, h * 0.24, mat(label)), [0, h * 0.32, 0]),
+/** 印着字或画的一块板 */
+const print = (w: number, h: number, map: THREE.Texture, roughness = 0.6) => plane(w, h, new THREE.MeshStandardMaterial({ map, roughness }));
+
+/* ---------- 几点睡、几点起 ---------- */
+
+const clock = (p: Paint, hour: number) => {
+  const face = drawn(512, 512, (c) => {
+    c.fillStyle = C.paper;
+    c.fillRect(0, 0, 512, 512);
+    c.translate(256, 256);
+    c.fillStyle = c.strokeStyle = C.black;
+    for (let i = 0; i < 60; i++) {
+      c.save();
+      c.rotate((i / 60) * Math.PI * 2);
+      c.fillRect(i % 5 ? -1.5 : -4, -246, i % 5 ? 3 : 8, i % 5 ? 12 : 26);
+      c.restore();
+    }
+    c.font = '700 66px "Door Face", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    for (let i = 1; i <= 12; i++) c.fillText(String(i), Math.sin((i * Math.PI) / 6) * 180, -Math.cos((i * Math.PI) / 6) * 180 + 5);
+  });
+  const hand = (len: number, w: number, a: number, z: number) => put(group(put(box(w, len, 0.006, mat(C.black), 0.003), [0, len / 2 - 0.045, 0])), [0, 0, z], [0, 0, -a]);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.27, 72), new THREE.MeshStandardMaterial({ map: face, roughness: 0.5 }));
+  disc.receiveShadow = true;
+  return group(
+    put(turned([[0, 0.004], [0.302, 0.004], [0.3, 0.044], [0.288, 0.056], [0.27, 0.052], [0.262, 0.02]], mat(C.black, 'satin'), 80), [0, 0, 0], [Math.PI / 2, 0, 0]),
+    put(disc, [0, 0, 0.024]),
+    hand(0.2, 0.024, (hour * Math.PI) / 6, 0.036),
+    hand(0.27, 0.016, (hour % 1) * Math.PI * 2, 0.044),
+    put(drum(0.018, 0.016, mat(p.pop, 'satin'), 0.005), [0, 0, 0.04], [Math.PI / 2, 0, 0]),
   );
-const goblet = (m: THREE.Material) => turned([[0, 0], [0.036, 0], [0.036, 0.006], [0.006, 0.012], [0.006, 0.08], [0.034, 0.105], [0.042, 0.14], [0.034, 0.18]], m);
-const mug = (color: string) => group(drum(0.05, 0.1, mat(color, 'satin'), 0.014), put(cyl(0.04, 0.04, 0.002, mat('#00000033')), [0, 0.1, 0]), put(ring(0.028, 0.01, mat(color, 'satin')), [0.055, 0.052, 0]));
-const bowl = (color: string) => turned([[0, 0], [0.05, 0], [0.055, 0.008], [0.14, 0.085], [0.13, 0.088], [0.05, 0.02], [0, 0.02]], mat(color, 'satin'));
-/** 球形的盆栽 */
-const topiary = (p: Paint, pot: string, s = 1) => put(group(drum(0.075, 0.12, mat(pot, 'satin'), 0.02), put(cyl(0.01, 0.01, 0.1, mat(p.deep)), [0, 0.16, 0]), put(ball(0.115, mat(p.leaf)), [0, 0.28, 0])), [0, 0, 0], [0, 0, 0], s);
-/** 带两只胳膊的仙人掌 */
-const cactus = (p: Paint, pot: string) => {
-  const m = mat(p.leaf);
-  const arm = (s: number, y: number, len: number) =>
-    group(rope([[0, y, 0], [s * 0.13, y, 0], [s * 0.19, y + 0.03, 0], [s * 0.2, y + 0.1, 0]], 0.052, m, 24), put(pill(0.052, len, m), [s * 0.2, y + 0.1 + len / 2, 0]));
-  return group(drum(0.2, 0.26, mat(pot, 'satin'), 0.05), put(cyl(0.165, 0.165, 0.01, mat(p.deep)), [0, 0.258, 0]), put(pill(0.09, 0.6, m), [0, 0.6, 0]), arm(-1, 0.5, 0.12), arm(1, 0.62, 0.16));
 };
-const book = (w: number, h: number, d: number, color: string, page: string) => group(box(w, h, d, mat(color), 0.008), put(box(w - 0.014, h - 0.014, d, mat(page), 0.003), [0.01, 0, 0.004]));
-const books = (p: Paint, n: number, s = 1) => {
-  const colors = [p.pop, p.pale, p.deep, p.pop2, p.soft, p.ink];
+
+/** 两片窗帘：起得越晚，拉得越严 */
+const curtains = (open: number) => {
+  const [l, r, , t] = WINDOW;
+  const m = cloth(C.linen);
+  const y = t + 0.17;
+  const z = BACK + 0.235;
+  const full = (r - l + 0.28) / 2;
+  const w = 0.15 + (full - 0.15) * (1 - open);
+  const h = y - 0.93;
+  const iron = mat(C.iron, 'satin');
+  const all = group(
+    put(pill(0.011, r - l + 0.34, iron), [BED, y + 0.012, z], [0, 0, Math.PI / 2]),
+    ...[-1, 1].map((s) => put(ball(0.026, iron), [BED + s * ((r - l) / 2 + 0.18), y + 0.012, z])),
+    put(curtain(w, h, 5, m, 2), [l - 0.14, y, z]),
+    put(curtain(w, h, 5, m, 5), [r + 0.14 - w, y, z]),
+  );
+  // 换答案时窗帘不跟着弹
+  all.userData.still = true;
+  return all;
+};
+
+const alarm = (time: string) => {
+  const face = new THREE.MeshStandardMaterial({
+    color: '#060606', roughness: 0.2, emissive: '#ffffff', emissiveIntensity: 1.5,
+    emissiveMap: printed(time, { w: 512, h: 224, size: 208, ink: '#ffb070', bg: '#000' }),
+  });
+  return group(
+    put(cut(tablet(0.35, 0.18, 0.03), 0.12, mat(C.black, 'satin'), 0.012), [0, 0.095, -0.06]),
+    put(plane(0.315, 0.138, face), [0, 0.095, 0.0605]),
+    ...[-1, 1].map((s) => put(cyl(0.014, 0.014, 0.012, mat(C.black)), [s * 0.12, 0.004, 0])),
+  );
+};
+
+/* ---------- 小东西 ---------- */
+
+const mug = (color: string, s = 1) =>
+  put(
+    group(
+      turned([[0, 0], [0.046, 0], [0.052, 0.008], [0.054, 0.112], [0.047, 0.112], [0.045, 0.02], [0, 0.018]], mat(color, 'gloss')),
+      put(cyl(0.046, 0.046, 0.002, mat('#4a2a18', 'gloss')), [0, 0.092, 0]),
+      put(ring(0.03, 0.0085, mat(color, 'gloss')), [0.062, 0.058, 0]),
+    ),
+    [0, 0, 0], [0, 0, 0], s,
+  );
+const bowl = (color: string, r = 0.13) => turned([[0, 0], [r * 0.45, 0], [r * 0.5, r * 0.07], [r * 0.86, r * 0.4], [r, r * 0.72], [r * 0.95, r * 0.72], [r * 0.8, r * 0.42], [r * 0.4, r * 0.14], [0, r * 0.13]], mat(color, 'gloss'));
+const apple = (color: string, r = 0.045) => group(put(ball(r, mat(color, 'gloss')), [0, 0, 0], [0, 0, 0], [1, 0.92, 1]), put(cyl(0.003, 0.004, r * 0.7, mat(C.iron)), [0, r * 1.05, 0], [0, 0, 0.2]));
+const book = (w: number, h: number, d: number, color: string) => group(box(w, h, d, mat(color, 'satin'), 0.004), put(box(w - 0.012, h - 0.012, d + 0.001, mat(C.paper), 0.002), [0.008, 0, 0.002]));
+/** 一摞书，书脊朝前 */
+const books = (p: Paint, n: number) => {
+  const colors = [p.pop, '#e9e2d2', '#28435e', p.pop2, '#5b2f2a', '#d8b25c', '#3b5a49'];
   let y = 0;
+  return group(
+    ...Array.from({ length: n }, (_, i) => {
+      const h = 0.042 + ((i * 7) % 3) * 0.012;
+      y += h;
+      return put(book(0.27 - ((i * 5) % 3) * 0.022, h, 0.2, colors[i % 7]), [((i * 3) % 4) * 0.008, y - h / 2, 0], [0, ((i * 5) % 7) * 0.06 - 0.18, 0]);
+    }),
+  );
+};
+/** 虎尾兰：一丛竖着的长叶子 */
+const snake = (pot: string, s = 1) => {
+  const r = rng(5);
   return put(
     group(
-      ...Array.from({ length: n }, (_, i) => {
-        const h = 0.036 + ((i * 7) % 3) * 0.012;
-        y += h;
-        return put(book(0.23 - ((i * 5) % 3) * 0.018, h, 0.17, colors[i % 6], p.pale), [((i * 3) % 4) * 0.008, y - h / 2, 0], [0, ((i * 5) % 7) * 0.07 - 0.2, 0]);
+      turned([[0, 0], [0.062, 0], [0.066, 0.006], [0.085, 0.13], [0.078, 0.13], [0.072, 0.11], [0, 0.11]], mat(pot, 'satin')),
+      ...Array.from({ length: 11 }, (_, i) => {
+        const a = i * 2.4;
+        const k = i / 11;
+        return put(blade(0.3 - k * 0.12 + r() * 0.04, 0.05, 0.08 + k * 0.5, leafy(C.leaf), r() * 1.2 - 0.6), [Math.sin(a) * 0.03 * k, 0.1, Math.cos(a) * 0.03 * k], [0, a, 0]);
       }),
     ),
     [0, 0, 0], [0, 0, 0], s,
   );
 };
-/** 一缕烟或热气：一根弯弯的线，不是一团雾 */
-const wisp = (color: string, h: number, r = 0.008) =>
-  rope(Array.from({ length: 9 }, (_, i): P3 => [Math.sin((i / 8) * Math.PI * 2.5) * (0.02 + (i / 8) * 0.03), (i / 8) * h, 0]), r, mat(color), 60);
-/** 圆牌子：一道斜杠，中间画什么由 draw 决定 */
-const sign = (p: Paint, r: number, draw: (c: CanvasRenderingContext2D) => void) => {
+/** 热气和烟：几缕半透明的，越往上越散 */
+const steam = (h: number, r: number, power = 0.34, seed = 1) => {
+  const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: power, depthWrite: false, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = `varying vec2 vSoft;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSoft=uv;');
+    s.fragmentShader = `varying vec2 vSoft;\n${s.fragmentShader}`.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\nfloat side=1.-abs(vSoft.x*2.-1.);diffuseColor.a*=side*side*smoothstep(0.,.12,vSoft.y)*pow(1.-vSoft.y,.7);',
+    );
+  };
+  const wisp = (k: number) =>
+    sheet(4, 40, (u, v) => {
+      const w = r * (0.35 + v * 1.3);
+      const x = Math.sin(v * 7 + k * 2.1 + seed) * r * (0.2 + v * 0.9) + (u - 0.5) * w * 2;
+      return [x, v * h, Math.cos(v * 5 + k) * r * 0.3];
+    }, m);
+  const g = group(wisp(0), wisp(1), wisp(2));
+  g.traverse((o) => (o.castShadow = o.receiveShadow = false));
+  return g;
+};
+/** 贴着的便条，底边翘起来一点 */
+const note = (text: string, s = 0.17) => {
+  const g = new THREE.PlaneGeometry(s, s, 1, 8);
+  const at = g.attributes.position;
+  for (let i = 0; i < at.count; i++) at.setZ(i, 0.002 + (0.5 - at.getY(i) / s) ** 2 * 0.02);
+  g.computeVertexNormals();
+  return mesh(g, new THREE.MeshStandardMaterial({ map: printed(text, { w: 256, h: 256, size: 112, ink: '#2e2818', bg: '#ffdc4a' }), roughness: 0.9 }));
+};
+
+/* ---------- 牌子：一个圈一道斜杠。红色就是不行 ---------- */
+
+type Draw = (c: CanvasRenderingContext2D) => void;
+const no: Draw = (c) => {
+  c.strokeStyle = RED;
+  c.lineWidth = 27;
+  c.beginPath();
+  c.arc(128, 128, 108, 0, 7);
+  c.moveTo(52, 52);
+  c.lineTo(204, 204);
+  c.stroke();
+};
+const sign = (r: number, draw: Draw, over: Draw = no) => {
   const art = drawn(512, 512, (c) => {
     c.scale(2, 2);
-    c.fillStyle = p.pale;
+    c.fillStyle = '#fff';
     c.fillRect(0, 0, 256, 256);
+    c.fillStyle = c.strokeStyle = C.black;
     c.save();
     draw(c);
     c.restore();
-    c.strokeStyle = RED;
-    c.lineWidth = 30;
-    c.beginPath();
-    c.arc(128, 128, 110, 0, 7);
-    c.moveTo(50, 50);
-    c.lineTo(206, 206);
-    c.stroke();
+    over(c);
   });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 0.985, 64), new THREE.MeshStandardMaterial({ map: art, roughness: 0.5 }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 0.99, 72), new THREE.MeshStandardMaterial({ map: art, roughness: 0.28 }));
   disc.receiveShadow = true;
-  return group(put(drum(r, 0.04, mat(RED, 'satin'), 0.012), [0, 0, 0], [Math.PI / 2, 0, 0]), put(disc, [0, 0, 0.0412]));
+  return group(put(drum(r, 0.014, mat('#f7f5f0', 'satin'), 0.004), [0, 0, 0.004], [Math.PI / 2, 0, 0]), put(disc, [0, 0, 0.0185]), ...[-1, 1].map((s) => put(ball(0.006, mat(C.steel, 'metal')), [0, s * r * 0.93, 0.019])));
 };
-const cigarette = (ink: string) => (c: CanvasRenderingContext2D) => {
-  c.fillStyle = ink;
-  c.fillRect(52, 118, 100, 26);
-  c.fillRect(160, 118, 40, 26);
-  c.strokeStyle = ink;
+const cigarette: Draw = (c) => {
+  c.fillRect(44, 122, 112, 27);
+  c.fillRect(163, 122, 44, 27);
   c.lineWidth = 11;
   c.lineCap = 'round';
   c.beginPath();
-  c.moveTo(66, 104);
-  c.bezierCurveTo(44, 86, 86, 78, 66, 58);
+  c.moveTo(186, 106);
+  c.bezierCurveTo(206, 88, 166, 80, 188, 56);
+  c.moveTo(160, 106);
+  c.bezierCurveTo(178, 92, 146, 84, 160, 68);
   c.stroke();
 };
-const paw = (ink: string) => (c: CanvasRenderingContext2D) => {
-  c.fillStyle = ink;
-  for (const [x, y, a, b] of [[128, 152, 38, 31], [76, 112, 17, 23], [110, 80, 17, 23], [148, 80, 17, 23], [182, 112, 17, 23]]) {
+const paw: Draw = (c) => {
+  for (const [x, y, a, b] of [[128, 158, 42, 34], [72, 114, 18, 25], [108, 80, 18, 25], [150, 80, 18, 25], [186, 114, 18, 25]]) {
     c.beginPath();
     c.ellipse(x, y, a, b, 0, 0, 7);
     c.fill();
   }
 };
-
-/** 团成一团睡的猫 */
-const cat = (p: Paint, coat: number) => {
-  const [fur, patch] = [[p.pop, p.pale], [p.ink, p.ink], [p.pale, p.pop], [p.ink, p.pale]][coat % 4];
-  const f = mat(fur);
-  const q = mat(patch);
-  // 嘴边只用白的或者跟身上一样，撞色会像鸭子
-  const muzzle = mat(patch === p.pop ? fur : patch);
-  const line = mat(fur === p.ink ? p.pale : p.ink);
-  const ear = (x: number) => put(cyl(0, 0.038, 0.07, f, 32), [x, 0.078, 0], [0, 0, x * -4], [1, 1, 0.6]);
-  const head = group(
-    put(ball(0.09, f), [0, 0, 0], [0, 0, 0], [1.08, 0.92, 0.95]),
-    put(ball(0.04, muzzle), [0, -0.026, 0.062], [0, 0, 0], [1.2, 0.72, 0.8]),
-    put(ball(0.01, mat(p.pop2)), [0, -0.006, 0.095]),
-    ear(-0.052),
-    ear(0.052),
-    ...[-0.038, 0.038].map((x) => put(ring(0.016, 0.0036, line, Math.PI), [x, 0.012, 0.079], [0, 0, Math.PI])),
-  );
-  return group(
-    put(ball(0.2, f), [0.02, 0.1, 0], [0, 0, 0], [1.2, 0.68, 0.9]),
-    put(head, [-0.15, 0.12, 0.12], [0.1, -0.2, 0.1]),
-    rope([[0.24, 0.05, 0.02], [0.22, 0.042, 0.14], [0.1, 0.042, 0.21], [-0.02, 0.042, 0.215]], 0.033, f),
-    put(ball(0.0335, q), [-0.03, 0.042, 0.215]),
-    ...(patch === p.pop ? [put(ball(0.1, q), [0.1, 0.165, 0.03], [0, 0, -0.25], [1.15, 0.72, 1.1])] : []),
-  );
+const wineglass: Draw = (c) => {
+  c.beginPath();
+  c.moveTo(88, 58);
+  c.lineTo(168, 58);
+  c.bezierCurveTo(176, 118, 152, 140, 135, 143);
+  c.lineTo(135, 184);
+  c.lineTo(164, 196);
+  c.lineTo(92, 196);
+  c.lineTo(121, 184);
+  c.lineTo(121, 143);
+  c.bezierCurveTo(104, 140, 80, 118, 88, 58);
+  c.fill();
 };
 
-/** 墙上最大的一样东西：一整块撞色，两根粗针 */
-const clock = (p: Paint, hour: number) => {
-  const hand = (len: number, w: number, a: number) => put(group(put(box(w, len, 0.012, mat(p.pale), 0.006), [0, len / 2 - 0.03, 0])), [0, 0, 0.068], [0, 0, -a]);
-  return group(
-    put(drum(0.3, 0.06, mat(p.pop, 'satin'), 0.024), [0, 0, 0], [Math.PI / 2, 0, 0]),
-    ...[0, 3, 6, 9].map((h) => put(cyl(0.013, 0.013, 0.006, mat(p.pale)), [Math.sin((h * Math.PI) / 6) * 0.245, Math.cos((h * Math.PI) / 6) * 0.245, 0.06], [Math.PI / 2, 0, 0])),
-    hand(0.17, 0.03, (hour * Math.PI) / 6),
-    hand(0.235, 0.018, (hour % 1) * Math.PI * 2),
-    put(drum(0.026, 0.022, mat(p.pale), 0.008), [0, 0, 0.06], [Math.PI / 2, 0, 0]),
-  );
-};
-
-/** 卷帘：起得越晚，放得越低 */
-const blind = (p: Paint, open: number) => {
-  const [l, r, b, t] = WINDOW;
-  const w = r - l + 0.2;
-  const h = (t - b + 0.1) * (1 - open) + 0.06;
-  const m = mat(p.soft);
-  const all = group(
-    put(pill(0.05, w - 0.02, mat(p.body, 'satin')), [BED, t + 0.13, BACK + 0.11], [0, 0, Math.PI / 2]),
-    put(box(w - 0.06, h, 0.008, m, 0.002), [BED, t + 0.13 - h / 2, BACK + 0.15]),
-    put(pill(0.018, w - 0.08, mat(p.deep, 'satin')), [BED, t + 0.13 - h, BACK + 0.15], [0, 0, Math.PI / 2]),
-    put(cyl(0.004, 0.004, 0.12, mat(p.ink)), [BED, t + 0.05 - h, BACK + 0.155]),
-    put(ball(0.022, mat(p.pop, 'satin')), [BED, t - 0.02 - h, BACK + 0.155]),
-  );
-  // 放下来的帘子上露出半个圆
-  if (h > 0.5) all.add(put(new THREE.Mesh(new THREE.CircleGeometry(0.4, 64, 0, Math.PI), mat(p.body)), [BED, t + 0.15 - h, BACK + 0.1555]));
-  // 换答案时帘子不跟着弹
-  all.userData.still = true;
-  return all;
-};
-
-const alarm = (p: Paint, time: string) => {
-  const face = new THREE.MeshStandardMaterial({
-    color: '#111',
-    roughness: 0.3,
-    emissive: '#ffffff',
-    emissiveMap: printed(time, { w: 512, h: 256, size: 178, ink: '#fff6e6', bg: p.ink }),
-    emissiveIntensity: 1,
+/** 绿圈：欢迎动物 */
+const welcome = (r: number) =>
+  sign(r, paw, (c) => {
+    c.strokeStyle = '#2f8a4c';
+    c.lineWidth = 27;
+    c.beginPath();
+    c.arc(128, 128, 108, 0, 7);
+    c.stroke();
   });
-  return group(put(cut(tablet(0.36, 0.2, 0.09), 0.13, mat(p.pop, 'satin'), 0.02), [0, 0.1, -0.065]), put(cut(tablet(0.3, 0.14, 0.06), 0.004, mat(p.ink), 0), [0, 0.1, 0.064]), put(plane(0.25, 0.125, face), [0, 0.1, 0.0695]));
-};
 
-const pot = (p: Paint, color: string, r = 0.15, h = 0.14) =>
+/* ---------- 打扫 ---------- */
+
+const pail = (color: string) =>
   group(
-    drum(r, h, mat(color, 'satin'), 0.035),
-    put(drum(r + 0.008, 0.028, mat(color, 'satin'), 0.012), [0, h - 0.004, 0]),
-    put(drum(0.026, 0.035, mat(p.pale), 0.012), [0, h + 0.022, 0]),
-    ...[-1, 1].map((s) => put(ring(0.03, 0.012, mat(color, 'satin')), [s * (r + 0.012), h * 0.7, 0], [Math.PI / 2, 0, 0])),
+    turned([[0, 0], [0.128, 0], [0.134, 0.01], [0.17, 0.27], [0.182, 0.274], [0.182, 0.286], [0.162, 0.286], [0.126, 0.02], [0, 0.018]], mat(color, 'satin'), 64),
+    put(ring(0.172, 0.0045, mat(C.steel, 'metal'), Math.PI), [0, 0.26, 0], [1.15, 0, 0]),
   );
-const pan = (p: Paint) => group(turned([[0, 0], [0.12, 0], [0.15, 0.042], [0.14, 0.042], [0.112, 0.012], [0, 0.012]], mat(p.ink, 'satin')), put(pill(0.015, 0.2, mat(p.pop2)), [0.26, 0.036, 0], [0, 0, Math.PI / 2]));
-
-/** 上下两层厚板 */
-const shelfBoard = (p: Paint, y: number) => put(lay(tablet(1.18, 0.27, 0.13), 0.055, mat(p.body, 'satin'), 0.018), [MID, y - 0.055, BACK + 0.13]);
-const onShelf = (o: THREE.Object3D, x: number, y: number, turn = 0) => put(o, [MID + x, y, BACK + 0.13], [0, turn, 0]);
-
-const table = (p: Paint, cards: boolean) => {
-  const top = 0.33;
-  const g = group(drum(0.12, 0.3, mat(p.deep, 'satin'), 0.02), put(drum(0.32, 0.055, mat(p.deep, 'satin'), 0.026), [0, top - 0.055, 0]));
-  if (cards) {
-    // PoCow 的牌和筹码
-    for (let i = 0; i < 5; i++) g.add(put(box(0.075, 0.003, 0.105, mat(i === 4 ? p.ink : p.pale), 0.001), [-0.11 + i * 0.05, top + 0.004 + i * 0.002, 0.11], [0, 0.28 - i * 0.14, 0]));
-    [p.pop, p.ink, p.pop2].forEach((c, i) => g.add(...Array.from({ length: 6 - i }, (_, k) => put(cyl(0.034, 0.034, 0.012, mat(k % 2 ? p.pale : c)), [-0.02 + i * 0.085, top + 0.008 + k * 0.0125, -0.11]))));
-  } else g.add(put(mug(p.pale), [0.1, top, 0.04], [0, 0.6, 0]), put(mug(p.pop2), [-0.11, top, -0.05], [0, 2.4, 0]));
-  return g;
-};
-
-/** 圆墩子 */
-const seats = (p: Paint, n: number) =>
-  SEATS.slice(0, n).map(([x, z], i) => {
-    const c = [p.pop, p.pop2, p.pop, p.pale][i];
-    return put(group(drum(0.225, 0.25, mat(c), 0.1), put(ring(0.224, 0.007, mat(p.deep)), [0, 0.125, 0], [Math.PI / 2, 0, 0])), [MID + x, 0.026, z]);
-  });
-const fairyLights = (p: Paint) => {
-  const pts: P3[] = Array.from({ length: 31 }, (_, i) => {
-    const t = i / 30;
-    return [-2.22 + t * 4.44, 3.33 - Math.abs(Math.sin(t * Math.PI * 3)) * 0.17, BACK + 0.05];
-  });
+/** 藤编的洗衣篮 */
+const basket = () => {
+  const m = wood(C.kraft, 0.8);
+  const n = 11;
   return group(
-    rope(pts, 0.006, mat(p.ink), 160),
-    ...pts.map((q, i) => {
-      const b = put(ball(0.034, glow(i % 2 ? '#ffe2ae' : p.pop2, i % 2 ? 1.9 : 1.2)), [q[0], q[1] - 0.045, q[2] + 0.02]);
+    put(cyl(0.2, 0.17, 0.36, mat('#6d4a28')), [0, 0.19, 0]),
+    ...Array.from({ length: n }, (_, i) => put(ring(0.178 + (i / n) * 0.034, 0.0185, m), [0, 0.022 + i * 0.034, 0], [Math.PI / 2, 0, i * 0.4], [1, 1, 0.95])),
+    ...[-1, 1].map((s) => put(ring(0.05, 0.013, m, Math.PI), [s * 0.2, 0.39, 0], [0, Math.PI / 2, 0])),
+  );
+};
+const SHIRT: [number, number][] = [[-0.09, 0.26], [0, 0.2], [0.09, 0.26], [0.18, 0.235], [0.4, 0.06], [0.3, -0.06], [0.2, 0.01], [0.2, -0.33], [-0.2, -0.33], [-0.2, 0.01], [-0.3, -0.06], [-0.4, 0.06], [-0.18, 0.235]];
+const JEANS: [number, number][] = [[-0.17, 0.4], [0.17, 0.4], [0.24, -0.36], [0.07, -0.4], [0.0, 0.08], [-0.09, -0.42], [-0.26, -0.36]];
+const SOCK: [number, number][] = [[-0.05, 0.16], [0.05, 0.16], [0.055, 0.0], [0.13, -0.045], [0.15, -0.095], [0.1, -0.13], [0, -0.13], [-0.055, -0.05]];
+const DENIM = '#41597d';
+const pizza = (p: Paint) => {
+  const lid = drawn(256, 256, (c) => {
+    c.fillStyle = C.kraft;
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = p.pop === '#2a4f9e' || p.pop === '#2c7f8a' ? '#b8402a' : p.pop;
+    c.beginPath();
+    c.arc(128, 128, 74, 0, 7);
+    c.fill();
+  });
+  const cheese = drawn(512, 512, (c) => {
+    const r = rng(21);
+    c.fillStyle = '#c98a3e';
+    c.fillRect(0, 0, 512, 512);
+    c.fillStyle = '#eebb58';
+    c.beginPath();
+    c.arc(256, 256, 218, 0, 7);
+    c.fill();
+    for (let i = 0; i < 60; i++) {
+      c.fillStyle = i % 2 ? '#f6d587' : '#dd9a3c';
+      c.beginPath();
+      c.arc(256 + (r() - 0.5) * 380, 256 + (r() - 0.5) * 380, 8 + r() * 20, 0, 7);
+      c.fill();
+    }
+    for (let i = 0; i < 11; i++) {
+      const [a, d] = [i * 2.4, 40 + 150 * Math.sqrt(i / 11)];
+      c.fillStyle = '#a8301c';
+      c.beginPath();
+      c.arc(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, 30, 0, 7);
+      c.fill();
+    }
+  });
+  const pie = new THREE.Mesh(new THREE.CircleGeometry(0.185, 48, 0.9, Math.PI * 2 - 0.85), new THREE.MeshStandardMaterial({ map: cheese, roughness: 0.6 }));
+  pie.receiveShadow = true;
+  const card = mat(C.kraft);
+  return group(
+    put(box(0.44, 0.008, 0.44, card, 0.002), [0, 0.006, 0]),
+    ...[-1, 1].flatMap((s) => [put(box(0.44, 0.045, 0.006, card, 0.002), [0, 0.024, s * 0.218]), put(box(0.006, 0.045, 0.44, card, 0.002), [s * 0.218, 0.024, 0])]),
+    put(pie, [0, 0.02, 0], [-Math.PI / 2, 0, 0]),
+    put(group(put(box(0.44, 0.44, 0.006, card, 0.002), [0, 0.22, 0]), put(print(0.43, 0.43, lid, 0.9), [0, 0.22, 0.0036])), [0, 0.045, -0.22], [-1.12, 0, 0]),
+  );
+};
+const can = (color: string) => turned([[0, 0], [0.027, 0], [0.033, 0.008], [0.033, 0.112], [0.027, 0.122], [0.026, 0.119], [0, 0.119]], mat(color, 'metal'));
+
+/* ---------- 做饭 ---------- */
+
+const pot = (color: string, r = 0.155, h = 0.16) =>
+  group(
+    turned([[0, 0], [r - 0.012, 0], [r, 0.012], [r, h], [r + 0.006, h + 0.004], [0, h + 0.004]], mat(color, 'gloss'), 64),
+    put(turned([[r + 0.008, 0], [r + 0.008, 0.01], [r * 0.7, 0.034], [0, 0.044]], mat(color, 'gloss'), 64), [0, h, 0]),
+    put(drum(0.024, 0.028, mat(C.brass, 'metal'), 0.01), [0, h + 0.044, 0]),
+    ...[-1, 1].map((s) => put(ring(0.032, 0.011, mat(color, 'gloss')), [s * (r + 0.014), h * 0.72, 0], [Math.PI / 2, 0, 0])),
+  );
+/** 平底锅，里面两个煎蛋 */
+const pan = (eggs: boolean) => {
+  const egg = (x: number, z: number, a: number) =>
+    group(
+      put(laid(Array.from({ length: 14 }, (_, i): [number, number] => { const t = (i / 14) * Math.PI * 2; const r = 0.052 + 0.011 * Math.sin(t * 3 + a); return [Math.cos(t) * r, Math.sin(t) * r]; }), 0.002, mat('#fffaf0', 'satin'), 3), [x, 0.012, z]),
+      put(ball(0.02, mat('#f2a51f', 'gloss')), [x + 0.004, 0.026, z], [0, 0, 0], [1, 0.6, 1]),
+    );
+  return group(
+    turned([[0, 0], [0.125, 0], [0.16, 0.046], [0.152, 0.048], [0.12, 0.01], [0, 0.01]], mat('#232120', 'satin'), 64),
+    put(pill(0.013, 0.2, mat(C.black, 'satin')), [0.27, 0.048, 0], [0, 0, Math.PI / 2 + 0.08]),
+    ...(eggs ? [egg(-0.045, 0.02, 0), egg(0.055, -0.03, 2)] : []),
+  );
+};
+const onCounter = (o: THREE.Object3D, x: number, z = 0, turn = 0) => put(o, [MID + x, COUNTER, BACK + 0.28 + z], [0, turn, 0]);
+const cup = (color: string) =>
+  group(
+    turned([[0, 0], [0.043, 0], [0.058, 0.17], [0, 0.17]], mat(color, 'satin')),
+    put(turned([[0.061, 0], [0.061, 0.01], [0.05, 0.026], [0, 0.028]], mat(C.white, 'satin')), [0, 0.168, 0]),
+    put(cyl(0.0055, 0.0055, 0.13, mat(RED)), [0.012, 0.25, 0], [0, 0, -0.18]),
+  );
+/** 纸折的外卖盒 */
+const pail2go = (p: Paint) => {
+  const body = new THREE.CylinderGeometry(0.105, 0.078, 0.15, 4, 1);
+  body.rotateY(Math.PI / 4);
+  const flat = body.toNonIndexed();
+  flat.computeVertexNormals();
+  return group(
+    put(mesh(flat, mat(C.paper, 'satin')), [0, 0.075, 0]),
+    ...[-1, 1].map((s) => put(box(0.142, 0.05, 0.004, mat(C.paper, 'satin'), 0.001), [0, 0.168, s * 0.054], [s * -0.75, 0, 0])),
+    put(ring(0.075, 0.003, mat(C.steel, 'metal'), Math.PI), [0, 0.145, 0.0], [0, 0, 0]),
+    put(cyl(0.032, 0.032, 0.003, mat(p.pop)), [0, 0.085, 0.068], [Math.PI / 2 - 0.12, 0, 0]),
+  );
+};
+const bag = (p: Paint) =>
+  group(
+    put(box(0.27, 0.34, 0.16, mat(C.kraft), 0.004), [0, 0.17, 0]),
+    put(box(0.255, 0.012, 0.145, mat('#7c5834')), [0, 0.336, 0]),
+    ...[-1, 1].map((s) => put(ring(0.05, 0.006, mat('#8a6238'), Math.PI), [0, 0.336, s * 0.07])),
+    put(cyl(0.066, 0.066, 0.003, mat(p.pop)), [0, 0.18, 0.081], [Math.PI / 2, 0, 0]),
+  );
+
+/* ---------- 带朋友回来 ---------- */
+
+/** 坐垫：布面，上下两道滚边 */
+const pouf = (color: string) => {
+  const m = cloth(color);
+  return group(
+    turned([[0, 0], [0.2, 0], [0.225, 0.02], [0.238, 0.08], [0.24, 0.14], [0.236, 0.2], [0.222, 0.245], [0.17, 0.262], [0.05, 0.257], [0.02, 0.244], [0, 0.243]], m, 64),
+    ...[[0.224, 0.024], [0.222, 0.243]].map(([r, y]) => put(ring(r, 0.008, m), [0, y, 0], [Math.PI / 2, 0, 0])),
+    put(cyl(0.018, 0.018, 0.012, m), [0, 0.246, 0]),
+  );
+};
+const seats = (p: Paint, n: number) => SEATS.slice(0, n).map(([x, z], i) => put(pouf([p.pop, p.pop2, p.pop, '#eee7da'][i]), [TABLE[0] + x, 0.02, TABLE[2] + z]));
+const TOP = 0.39;
+const table = (p: Paint, level: number) => {
+  const oak = wood(p.wood);
+  const g = group(
+    put(drum(0.37, 0.034, oak, 0.012), [0, TOP - 0.034, 0]),
+    ...[0.4, 2.5, 4.6].map((a) => put(cyl(0.02, 0.013, 0.38, oak), [Math.cos(a) * 0.2, 0.18, Math.sin(a) * 0.2], [Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22])),
+  );
+  const cups: P3[] = [[-0.22, 0.12, 2.6], [0.24, 0.06, 0.4], [0.1, -0.24, 0], [-0.17, -0.18, 3]];
+  if (level < 3) g.add(...cups.slice(0, level * 2).map(([x, z, a], i) => put(mug([p.pop2, C.paper, p.pop, C.paper][i]), [x, TOP, z], [0, a, 0])));
+  if (level === 2) g.add(put(group(bowl(C.paper, 0.15), ...Array.from({ length: 26 }, (_, i) => put(cyl(0.032, 0.032, 0.003, mat('#e2ab4e')), [Math.cos(i * 2.4) * 0.1 * Math.sqrt(i / 26), 0.075 + (i % 5) * 0.012, Math.sin(i * 2.4) * 0.1 * Math.sqrt(i / 26)], [i, i * 2, i * 3]))), [0, TOP, -0.01]));
+  if (level === 3) {
+    // PoCow 的牌和筹码
+    const card = (n: string, red: boolean) => print(0.1, 0.142, printed(n, { w: 180, h: 256, size: 150, ink: red ? RED : C.black, bg: '#fffdf8' }), 0.4);
+    ['A', '10', '9', '7', '4'].forEach((n, i) => g.add(put(group(put(box(0.1, 0.002, 0.142, mat('#fffdf8', 'satin'), 0.0008), [0, 0, 0]), put(card(n, i % 2 === 0), [0, 0.0014, 0], [-Math.PI / 2, 0, 0])), [-0.17 + i * 0.082, TOP + 0.003 + i * 0.0022, 0.15 - Math.abs(i - 2) * 0.012], [0, 0.3 - i * 0.15, 0])));
+    [RED, '#23456f', C.black, '#3b7a50'].forEach((c, i) => g.add(...Array.from({ length: 9 - i * 2 }, (_, k) => put(cyl(0.032, 0.032, 0.011, mat(k % 3 === 1 ? C.paper : c, 'satin')), [-0.13 + i * 0.085, TOP + 0.007 + k * 0.0118, -0.1 + (i % 2) * 0.04]))));
+  }
+  return put(g, [TABLE[0], 0.02, TABLE[2]]);
+};
+const fairyLights = () => {
+  const n = 33;
+  const at = (t: number): P3 => [-2.05 + t * 4.1, H - 0.05 - Math.abs(Math.sin(t * Math.PI * 4)) * 0.12, BACK + 0.05];
+  return group(
+    rope(Array.from({ length: 81 }, (_, i) => at(i / 80)), 0.004, mat('#2c3a2c'), 240),
+    ...Array.from({ length: n }, (_, i) => {
+      const [x, y, z] = at((i + 0.5) / n);
+      const b = put(ball(0.026, glow('#ffd796', 3.2)), [x, y - 0.036, z + 0.012], [0, 0, 0], [1, 1.3, 1]);
       b.castShadow = false;
       return b;
     }),
   );
 };
 
-/** 门轴在右边，往走廊里开。门牌号直接刷在门上，刷得很大 */
+/* ---------- 音乐 ---------- */
+
+const headphones = (p: Paint) => {
+  const shell = mat(p.pop, 'satin');
+  const pad = mat(C.black);
+  return group(
+    drum(0.1, 0.02, wood(p.wood), 0.007),
+    put(cyl(0.012, 0.014, 0.3, wood(p.wood)), [0, 0.16, 0]),
+    put(box(0.1, 0.03, 0.05, wood(p.wood), 0.014), [0, 0.32, 0]),
+    put(ring(0.152, 0.017, pad, Math.PI), [0, 0.2, 0], [0, 0, 0], [1, 0.98, 1.6]),
+    put(ring(0.163, 0.009, shell, Math.PI), [0, 0.2, 0], [0, 0, 0], [1, 0.98, 2.6]),
+    ...[-1, 1].flatMap((s) => [
+      put(drum(0.078, 0.045, shell, 0.018), [s * 0.142, 0.155, 0], [0, 0, s * -Math.PI / 2], [1.15, 1, 0.95]),
+      put(ring(0.052, 0.024, pad), [s * 0.128, 0.155, 0], [0, Math.PI / 2, 0], [0.95, 1.15, 1]),
+    ]),
+  );
+};
+const turntable = (p: Paint) => {
+  const spine = ['#c8472e', '#efe6d3', '#26282c', '#d6a743', '#2d5670', '#7a8b5d', '#b9b2a4', '#6d2b32'];
+  const oak = wood(p.wood);
+  const w = 0.7;
+  return group(
+    // 唱片柜
+    ...[0.03, 0.46].map((y) => put(box(w, 0.03, 0.44, oak, 0.006), [0, y, 0])),
+    ...[-1, 0, 1].map((s) => put(box(0.028, 0.42, 0.44, oak, 0.005), [s * (w / 2 - 0.014), 0.245, 0])),
+    put(box(w - 0.03, 0.42, 0.012, mat('#4a3322')), [0, 0.245, -0.2]),
+    ...[-1, 1].flatMap((s) => Array.from({ length: 17 }, (_, i) => put(box(0.015, 0.33 - ((i * 7) % 5) * 0.004, 0.33, mat(spine[(i * 5 + (s > 0 ? 3 : 0)) % 8], 'satin'), 0.002), [s * 0.175 + (i - 8) * 0.0176, 0.21, 0.035], [0, 0, i > 14 ? 0.05 : 0]))),
+    // 唱机
+    put(box(0.5, 0.055, 0.38, wood('#6f4429', 0.35), 0.01), [-0.02, 0.51, 0]),
+    put(cyl(0.168, 0.168, 0.018, mat(C.steel, 'metal'), 64), [-0.08, 0.545, 0]),
+    put(drawnRecord(p), [-0.08, 0.556, 0], [-Math.PI / 2, 0, 0]),
+    put(drum(0.034, 0.03, mat(C.steel, 'metal'), 0.006), [0.165, 0.537, -0.12]),
+    rope([[0.165, 0.575, -0.12], [0.168, 0.578, 0.0], [0.14, 0.575, 0.08], [0.06, 0.566, 0.105]], 0.0065, mat(C.steel, 'polished'), 24),
+    put(box(0.032, 0.014, 0.022, mat(C.black), 0.003), [0.048, 0.565, 0.108], [0, 0.3, 0]),
+    ...[0, 1].map((i) => put(drum(0.015, 0.014, mat(C.steel, 'metal'), 0.003), [0.13 + i * 0.045, 0.537, 0.15])),
+  );
+};
+/** 黑胶：一圈一圈的纹，中间一张彩色的标 */
+const drawnRecord = (p: Paint) => {
+  const art = drawn(512, 512, (c) => {
+    c.fillStyle = '#121213';
+    c.fillRect(0, 0, 512, 512);
+    for (let r = 100; r < 250; r += 5) {
+      c.strokeStyle = r % 45 < 5 ? '#050505' : '#26262a';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(256, 256, r, 0, 7);
+      c.stroke();
+    }
+    c.fillStyle = p.pop;
+    c.beginPath();
+    c.arc(256, 256, 88, 0, 7);
+    c.fill();
+    c.fillStyle = '#efe6d3';
+    c.beginPath();
+    c.arc(256, 256, 9, 0, 7);
+    c.fill();
+  });
+  const o = new THREE.Mesh(new THREE.CircleGeometry(0.16, 72), new THREE.MeshStandardMaterial({ map: art, roughness: 0.25 }));
+  o.receiveShadow = true;
+  return o;
+};
+const guitar = () => {
+  const outline = (k: number) => {
+    const s = new THREE.Shape();
+    const q = (x: number, y: number): [number, number] => [x * k, 0.25 + (y - 0.25) * k];
+    s.moveTo(...q(0, 0));
+    s.bezierCurveTo(...q(0.23, 0), ...q(0.27, 0.19), ...q(0.17, 0.28));
+    s.bezierCurveTo(...q(0.12, 0.33), ...q(0.19, 0.45), ...q(0.09, 0.49));
+    s.bezierCurveTo(...q(0.05, 0.505), ...q(-0.05, 0.505), ...q(-0.09, 0.49));
+    s.bezierCurveTo(...q(-0.19, 0.45), ...q(-0.12, 0.33), ...q(-0.17, 0.28));
+    s.bezierCurveTo(...q(-0.27, 0.19), ...q(-0.23, 0), ...q(0, 0));
+    return s;
+  };
+  const dark = wood('#4a2a19', 0.35);
+  const steel = mat(C.steel, 'polished');
+  return group(
+    cut(outline(1), 0.095, dark, 0.006),
+    put(cut(outline(0.985), 0.006, wood('#d79a52', 0.28), 0.002), [0, 0, 0.0935]),
+    put(cyl(0.05, 0.05, 0.002, mat('#0d0907'), 48), [0, 0.32, 0.1], [Math.PI / 2, 0, 0]),
+    ...[0.056, 0.066].map((r) => put(ring(r, 0.0024, mat(r > 0.06 ? '#3a2114' : '#efe0bf')), [0, 0.32, 0.1])),
+    put(box(0.15, 0.026, 0.014, dark, 0.004), [0, 0.14, 0.105]),
+    // 护板
+    put(cut(tablet(0.05, 0.13, 0.024), 0.002, mat('#25130b', 'gloss'), 0), [0.082, 0.265, 0.0995], [0, 0, -0.25]),
+    put(box(0.056, 0.6, 0.026, dark, 0.006), [0, 0.68, 0.094]),
+    ...Array.from({ length: 13 }, (_, i) => put(box(0.054, 0.0028, 0.003, steel, 0.0005), [0, 0.965 - 0.52 * (1 - 0.92 ** i), 0.108])),
+    ...[0.83, 0.75, 0.69].map((y) => put(cyl(0.005, 0.005, 0.001, mat('#efe6d3')), [0, y, 0.1078], [Math.PI / 2, 0, 0])),
+    put(box(0.085, 0.17, 0.02, dark, 0.008), [0, 1.055, 0.082], [-0.16, 0, 0]),
+    ...[-1, 1].flatMap((s) => [1.01, 1.055, 1.1].map((y) => put(pill(0.009, 0.016, steel), [s * 0.054, y, 0.08], [0, 0, Math.PI / 2]))),
+    ...Array.from({ length: 6 }, (_, i) => put(cyl(0.0011, 0.0011, 0.85, steel, 6), [(i - 2.5) * 0.0078, 0.565, 0.114])),
+  );
+};
+const amp = () => {
+  const weave = drawn(256, 200, (c) => {
+    c.fillStyle = '#3b3631';
+    c.fillRect(0, 0, 256, 200);
+    c.strokeStyle = '#6c645a';
+    c.lineWidth = 1.5;
+    for (let i = -200; i < 260; i += 9) {
+      c.beginPath();
+      c.moveTo(i, 0);
+      c.lineTo(i + 200, 200);
+      c.moveTo(i + 200, 0);
+      c.lineTo(i, 200);
+      c.stroke();
+    }
+  });
+  return group(
+    put(box(0.5, 0.46, 0.25, mat('#1b1a19'), 0.022), [0, 0.24, 0]),
+    put(print(0.43, 0.29, weave, 0.9), [0, 0.18, 0.1262]),
+    put(box(0.43, 0.065, 0.006, mat(C.brass, 'metal'), 0.002), [0, 0.39, 0.125]),
+    ...[0, 1, 2, 3, 4].map((i) => put(cyl(0.014, 0.017, 0.018, mat('#111')), [-0.16 + i * 0.07, 0.39, 0.137], [Math.PI / 2, 0, 0])),
+    put(ball(0.008, glow('#ff4a2a', 3)), [0.185, 0.39, 0.13]),
+    put(pill(0.013, 0.16, mat('#1b1a19')), [0, 0.485, 0], [0, 0, Math.PI / 2]),
+  );
+};
+/** 喜欢安静：靠墙立着一张海报，大字写着 SHH */
+const shh = (p: Paint) => {
+  const art = drawn(640, 880, (c) => {
+    c.fillStyle = p.pop2;
+    c.fillRect(0, 0, 640, 880);
+    c.fillStyle = C.black;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '700 330px "Door Face", sans-serif';
+    c.fillText('SHH', 320, 330);
+    c.font = '700 74px "Door Face", sans-serif';
+    c.fillText('QUIET PLEASE', 320, 610, 560);
+    c.fillRect(270, 720, 100, 14);
+  });
+  const oak = wood(p.wood);
+  const [w, h] = [0.62, 0.852];
+  return put(
+    group(
+      put(box(w, h, 0.012, mat(C.paper), 0.002), [0, h / 2, 0]),
+      put(print(w - 0.03, h - 0.03, art, 0.75), [0, h / 2, 0.0075]),
+      ...[-1, 1].flatMap((s) => [put(box(0.03, h + 0.03, 0.034, oak, 0.005), [(s * w) / 2, h / 2, 0]), put(box(w + 0.03, 0.03, 0.034, oak, 0.005), [0, h / 2 + (s * h) / 2, 0])]),
+    ),
+    [0, 0.015, 0], [-0.13, 0, 0],
+  );
+};
+
+/* ---------- 猫 ---------- */
+
+let sitting: THREE.BufferGeometry | null = null;
+/** 坐着的猫，脸朝着我们。身子是一整块捏出来的 */
+const body = () => {
+  if (sitting) return sitting;
+  const blob = (x: number, y: number, z: number, [a, b, c]: P3, [p, q, r]: P3) => {
+    const k = Math.hypot((x - a) / p, (y - b) / q, (z - c) / r);
+    return (k - 1) * Math.min(p, q, r);
+  };
+  const limb = (x: number, y: number, z: number, [a, b, c]: P3, [d, e, f]: P3, r1: number, r2: number) => {
+    const [u, v, w] = [d - a, e - b, f - c];
+    const t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v + (z - c) * w) / (u * u + v * v + w * w)));
+    return Math.hypot(x - a - u * t, y - b - v * t, z - c - w * t) - (r1 + (r2 - r1) * t);
+  };
+  const join = (a: number, b: number, k: number) => {
+    const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k));
+    return b + (a - b) * h - k * h * (1 - h);
+  };
+  const tail: P3[] = [[0.06, 0.04, -0.13], [0.16, 0.035, -0.08], [0.2, 0.03, 0.03], [0.16, 0.03, 0.13], [0.07, 0.03, 0.175], [-0.02, 0.032, 0.185]];
+  const f = (x0: number, y: number, z: number) => {
+    const x = Math.abs(x0);
+    let d = blob(x, y, z, [0, 0.13, -0.03], [0.115, 0.13, 0.13]);
+    d = join(d, blob(x, y, z, [0, 0.23, 0.015], [0.082, 0.13, 0.085]), 0.06);
+    d = join(d, blob(x, y, z, [0.085, 0.075, 0.03], [0.055, 0.075, 0.095]), 0.03);
+    d = join(d, limb(x, y, z, [0.043, 0.2, 0.065], [0.04, 0.03, 0.1], 0.033, 0.024), 0.025);
+    d = join(d, blob(x, y, z, [0.042, 0.02, 0.118], [0.029, 0.021, 0.04]), 0.015);
+    d = join(d, blob(x, y, z, [0.1, 0.018, 0.115], [0.027, 0.02, 0.04]), 0.02);
+    d = join(d, blob(x, y, z, [0, 0.385, 0.045], [0.087, 0.074, 0.076]), 0.035);
+    d = join(d, blob(x, y, z, [0.026, 0.36, 0.105], [0.032, 0.025, 0.026]), 0.02);
+    d = join(d, blob(x, y, z, [0.045, 0.358, 0.07], [0.042, 0.036, 0.045]), 0.025);
+    // 耳朵：两个扁的尖
+    d = join(d, limb(x, y, (z - 0.03) * 1.7, [0.05, 0.43, 0], [0.068, 0.51, 0], 0.034, 0.006), 0.014);
+    for (let i = 0; i < 5; i++) d = join(d, limb(x0, y, z, tail[i], tail[i + 1], 0.03 - i * 0.0012, 0.0288 - i * 0.0012), 0.012);
+    return d;
+  };
+  return (sitting = clay(f, [-0.19, -0.012, -0.19], [0.25, 0.54, 0.24], 0.0105));
+};
+const cat = (coat: number) => {
+  const c = COATS[coat % COATS.length];
+  const eye = (s: number) =>
+    group(
+      put(ball(0.0195, mat(coat % 4 === 1 ? '#d8b63a' : coat % 4 === 2 ? '#a9b84c' : '#d0a02c', 'gloss')), [s * 0.0365, 0.398, 0.1115], [0, s * 0.3, 0], [1, 0.95, 0.6]),
+      put(ball(0.0118, mat('#0c0a08', 'gloss')), [s * 0.0372, 0.398, 0.1192], [0, s * 0.3, 0], [0.7, 1.25, 0.6]),
+    );
+  return group(
+    furry(body(), coat),
+    eye(-1),
+    eye(1),
+    put(ball(0.0095, mat(c.base === '#2b2826' ? '#3d2b28' : '#d98a84', 'satin')), [0, 0.373, 0.1365], [0, 0, 0], [1.3, 0.85, 0.8]),
+    ...[-1, 1].flatMap((s) => [-0.12, 0.02, 0.16].map((a) => put(cyl(0.0008, 0.0012, 0.085, mat('#f7f2e8'), 5), [s * 0.085, 0.362 + a * 0.06, 0.12], [0, s * -0.35, s * (Math.PI / 2 + a)]))),
+    ...[-1, 1].map((s) => put(blade(0.052, 0.034, 0, mat('#d9a096')), [s * 0.054, 0.44, 0.0535], [-0.06, 0, s * -0.2])),
+  );
+};
+
+/* ---------- 架子上的东西 ---------- */
+
+const shelfBoard = (p: Paint, y: number) =>
+  group(
+    put(box(1.18, 0.032, 0.25, wood(p.wood), 0.005), [MID, y - 0.016, BACK + 0.13]),
+    ...[-1, 1].flatMap((s) => [put(box(0.02, 0.14, 0.008, mat(C.black, 'satin'), 0.002), [MID + s * 0.48, y - 0.1, BACK + 0.006]), put(box(0.02, 0.008, 0.2, mat(C.black, 'satin'), 0.002), [MID + s * 0.48, y - 0.036, BACK + 0.1])]),
+  );
+const onShelf = (o: THREE.Object3D, x: number, y: number, turn = 0, z = 0) => put(o, [MID + x, y, BACK + 0.13 + z], [0, turn, 0]);
+
+/** 玻璃罐，里面装着东西 */
+const jar = (fill: string, r = 0.065, h = 0.17) =>
+  group(
+    put(cyl(r * 0.92, r * 0.92, h * 0.72, mat(fill)), [0, h * 0.38, 0]),
+    turned([[0, 0], [r, 0], [r, h * 0.86], [r * 0.8, h * 0.94], [r * 0.8, h]], glass('#eef4f2', 0.25)),
+    put(cyl(r * 0.86, r * 0.86, 0.03, wood(C.kraft)), [0, h + 0.012, 0]),
+  );
+const carton = (w: number, h: number, d: number, color: string, band: string) => group(put(box(w, h, d, mat(color, 'satin'), 0.003), [0, h / 2, 0]), put(box(w + 0.001, h * 0.34, d + 0.001, mat(band, 'satin'), 0.003), [0, h * 0.58, 0]));
+const lockers = (p: Paint) => {
+  const g = group(put(box(1.18, 0.5, 0.3, mat('#8d9296', 'satin'), 0.008), [MID, LOW + 0.2, BACK + 0.152]));
+  for (const s of [-1, 1]) {
+    const x = MID + s * 0.293;
+    g.add(
+      put(box(0.56, 0.46, 0.014, mat(s < 0 ? p.pop : p.pop2, 'satin'), 0.005), [x, LOW + 0.2, BACK + 0.308]),
+      ...[0, 1, 2].map((i) => put(box(0.2, 0.011, 0.004, mat('#00000055'), 0.001), [x - s * 0.13, LOW + 0.36 - i * 0.028, BACK + 0.3155])),
+      // 挂锁
+      put(box(0.03, 0.09, 0.02, mat(C.steel, 'metal'), 0.003), [x - s * 0.225, LOW + 0.2, BACK + 0.322]),
+      put(ring(0.032, 0.0085, mat(C.steel, 'polished')), [x - s * 0.225, LOW + 0.18, BACK + 0.343], [0, 0, 0], [1, 1.35, 1]),
+      put(box(0.098, 0.082, 0.036, mat(C.brass, 'metal'), 0.01), [x - s * 0.225, LOW + 0.115, BACK + 0.345]),
+      put(cyl(0.01, 0.01, 0.002, mat('#17120a')), [x - s * 0.225, LOW + 0.115, BACK + 0.364], [Math.PI / 2, 0, 0]),
+    );
+  }
+  return g;
+};
+
+const bottle = (color: string, label: string, h: number, r = 0.044, cap: string = C.black) =>
+  group(
+    turned([[0, 0], [r - 0.006, 0], [r, 0.008], [r, h * 0.56], [r * 0.9, h * 0.63], [r * 0.42, h * 0.74], [r * 0.34, h * 0.8], [r * 0.34, h * 0.97], [0, h * 0.97]], mat(color, 'gloss')),
+    put(cyl(r + 0.0008, r + 0.0008, h * 0.27, mat(label)), [0, h * 0.31, 0]),
+    put(cyl(r * 0.4, r * 0.4, h * 0.13, mat(cap, 'satin')), [0, h * 0.94, 0]),
+  );
+const goblet = (wine = false) => {
+  const g = group(turned([[0, 0], [0.04, 0], [0.038, 0.005], [0.006, 0.012], [0.005, 0.1], [0.02, 0.112], [0.046, 0.15], [0.05, 0.185], [0.042, 0.235]], glass('#f3f8f8', 0.38)));
+  if (wine) g.add(turned([[0, 0.115], [0.018, 0.118], [0.043, 0.15], [0.046, 0.172], [0, 0.172]], mat('#5a0f1c', 'gloss')));
+  return g;
+};
+const teapot = (color: string) => {
+  const c = mat(color, 'gloss');
+  return group(
+    turned([[0, 0], [0.07, 0], [0.082, 0.012], [0.115, 0.07], [0.105, 0.125], [0.06, 0.158], [0, 0.164]], c, 56),
+    put(ball(0.017, c), [0, 0.178, 0]),
+    rope([[0.095, 0.06, 0], [0.15, 0.08, 0], [0.165, 0.13, 0], [0.19, 0.155, 0]], 0.0145, c, 20),
+    put(ring(0.052, 0.0105, c, Math.PI * 1.15), [-0.112, 0.088, 0], [0, 0, Math.PI / 2 - 0.25]),
+  );
+};
+
+/* ---------- 门 ---------- */
+
+/** 门轴在右边，往走廊里开 */
 const door = (p: Paint, open: number, number: string, hanger: boolean) => {
-  const w = DOOR[1] - DOOR[0] - 0.02;
+  const w = DOOR[1] - DOOR[0] - 0.012;
   const h = DOOR[3] - 0.012;
-  const plate = new THREE.MeshStandardMaterial({ map: printed(number, { w: 512, h: 320, size: 270, ink: p.soft }), transparent: true, roughness: 0.6 });
+  const m = wood(p.wood, 0.4);
+  const panel = (y: number, ph: number) =>
+    group(
+      put(box(w - 0.24, ph, 0.006, m, 0.002), [-w / 2, y, 0.0215]),
+      ...[-1, 1].flatMap((s) => [put(box(0.014, ph + 0.02, 0.012, m, 0.004), [-w / 2 + (s * (w - 0.23)) / 2, y, 0.024]), put(box(w - 0.22, 0.014, 0.012, m, 0.004), [-w / 2, y + (s * (ph + 0.012)) / 2, 0.024])]),
+    );
   const leaf = group(
-    put(cut(arch(w, h, new THREE.Shape()), 0.05, mat(p.deep, 'satin'), 0.008), [-w / 2, 0.004, -0.025]),
-    put(plane(0.56, 0.35, plate), [-w / 2, 1.5, 0.0262]),
-    put(drum(0.044, 0.05, mat(p.pale, 'satin'), 0.02), [-w + 0.1, 1.0, 0.025], [Math.PI / 2, 0, 0]),
+    put(box(w, h, 0.042, m, 0.004), [-w / 2, h / 2 + 0.004, 0]),
+    panel(0.5, 0.66),
+    panel(1.44, 0.86),
+    // 门牌
+    put(box(0.24, 0.145, 0.008, mat(C.black, 'satin'), 0.003), [-w / 2, 1.62, 0.03]),
+    put(print(0.23, 0.135, printed(number, { w: 368, h: 216, size: 176, ink: C.paper, bg: C.black }), 0.4), [-w / 2, 1.62, 0.0345]),
+    // 把手
+    put(drum(0.03, 0.01, mat(C.brass, 'metal'), 0.003), [-w + 0.075, 0.98, 0.02], [Math.PI / 2, 0, 0]),
+    put(cyl(0.01, 0.01, 0.05, mat(C.brass, 'metal')), [-w + 0.075, 0.98, 0.05], [Math.PI / 2, 0, 0]),
+    put(put(ball(0.031, mat(C.brass, 'polished')), [0, 0, 0], [0, 0, 0], [1, 1, 0.8]), [-w + 0.075, 0.98, 0.082]),
   );
   if (hanger) {
-    const tag = tablet(0.15, 0.34, 0.07);
+    const art = drawn(256, 640, (c) => {
+      c.fillStyle = RED;
+      c.fillRect(0, 0, 256, 640);
+      c.fillStyle = '#fff';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = '700 88px "Door Face", sans-serif';
+      ['DO', 'NOT', 'DISTURB'].forEach((t, i) => c.fillText(t, 128, 300 + i * 112, 216));
+    });
+    const tag = tablet(0.17, 0.425, 0.02);
     const hole = new THREE.Path();
-    hole.absarc(0, 0.095, 0.05, 0, Math.PI * 2, true);
+    hole.absarc(0, 0.135, 0.05, 0, Math.PI * 2, true);
     tag.holes.push(hole);
-    leaf.add(put(cut(tag, 0.014, mat(p.pop), 0.004), [-w + 0.1, 0.905, 0.045]), put(box(0.08, 0.02, 0.004, mat(p.pale), 0.001), [-w + 0.1, 0.83, 0.061]));
+    const card = new THREE.Mesh(new THREE.ShapeGeometry(tag, 32), new THREE.MeshStandardMaterial({ map: art, roughness: 0.5, side: THREE.DoubleSide }));
+    const uv = card.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 0.17 + 0.5, uv.getY(i) / 0.425 + 0.5);
+    card.castShadow = card.receiveShadow = true;
+    leaf.add(put(card, [-w + 0.075, 0.838, 0.06], [-0.05, 0, 0]));
   }
-  return put(leaf, [DOOR[1] - 0.01, 0, BACK - 0.06], [0, -open, 0]);
+  leaf.name = 'door';
+  return put(leaf, [DOOR[1] - 0.006, 0, BACK - 0.045], [0, -open, 0]);
 };
 
-const screenArt = (p: Paint) =>
-  drawn(320, 200, (c) => {
-    c.fillStyle = '#fffdf8';
-    c.fillRect(0, 0, 320, 200);
+/* ---------- 书桌 ---------- */
+
+/** 桌上的东西朝着椅子，再转过来一点给我们看 */
+const onDesk = (o: THREE.Object3D, z: number, x = 0, turn = 0.75) => put(o, [DESK + x, DESKTOP, z], [0, -Math.PI / 2 + turn, 0]);
+const screen = (w: number, h: number, art: THREE.Texture) => plane(w, h, new THREE.MeshStandardMaterial({ color: '#000', roughness: 0.2, emissive: '#fff', emissiveMap: art, emissiveIntensity: 0.95 }));
+const essay = (p: Paint) =>
+  drawn(480, 300, (c) => {
+    c.fillStyle = '#dfe4ea';
+    c.fillRect(0, 0, 480, 300);
+    c.fillStyle = '#fff';
+    c.fillRect(70, 18, 340, 282);
+    c.fillStyle = '#26282c';
+    c.fillRect(104, 48, 190, 18);
+    c.fillStyle = '#a3a8ae';
+    for (let i = 0; i < 9; i++) c.fillRect(104, 86 + i * 22, 270 - ((i * 53) % 90), 8);
     c.fillStyle = p.pop;
-    c.fillRect(26, 28, 120, 22);
-    c.fillStyle = p.soft;
-    for (let i = 0; i < 5; i++) c.fillRect(26, 74 + i * 22, 262 - ((i * 37) % 90), 9);
+    c.fillRect(104, 152, 150, 10);
   });
-const laptop = (p: Paint) =>
-  group(
-    put(box(0.38, 0.018, 0.26, mat(p.pale, 'satin'), 0.008), [0, 0.009, 0]),
-    put(box(0.32, 0.003, 0.12, mat(p.ink), 0.001), [0, 0.019, -0.03]),
-    put(
-      group(
-        put(box(0.38, 0.25, 0.014, mat(p.pale, 'satin'), 0.007), [0, 0.125, 0]),
-        put(plane(0.35, 0.22, new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: screenArt(p), emissiveIntensity: 0.8 })), [0, 0.125, 0.0075]),
-      ),
-      [0, 0.014, -0.125],
-      [-0.3, 0, 0],
-    ),
+const laptop = (p: Paint) => {
+  const shell = mat('#b9bcc0', 'metal');
+  return group(
+    put(box(0.42, 0.016, 0.29, shell, 0.007), [0, 0.008, 0]),
+    put(box(0.36, 0.002, 0.13, mat('#1b1c1e'), 0.001), [0, 0.0165, -0.045]),
+    put(box(0.13, 0.002, 0.075, mat('#a4a7ab', 'satin'), 0.001), [0, 0.0165, 0.085]),
+    put(group(put(box(0.42, 0.275, 0.01, shell, 0.005), [0, 0.1375, 0]), put(box(0.41, 0.265, 0.002, mat('#0b0b0c', 'gloss'), 0.001), [0, 0.1375, 0.0052]), put(screen(0.39, 0.244, essay(p)), [0, 0.14, 0.0068])), [0, 0.014, -0.142], [-0.28, 0, 0]),
   );
-/** 蘑菇灯 */
-const deskLamp = (p: Paint) =>
-  group(
-    drum(0.085, 0.03, mat(p.pop, 'satin'), 0.012),
-    put(cyl(0.016, 0.022, 0.28, mat(p.pop, 'satin')), [0, 0.16, 0]),
-    put(turned(Array.from({ length: 17 }, (_, i): [number, number] => [Math.cos((i / 16) * (Math.PI / 2)) * 0.15, Math.sin((i / 16) * (Math.PI / 2)) * 0.13]), mat(p.pop, 'satin')), [0, 0.28, 0]),
-    put(ball(0.05, glow('#ffe0b0', 2)), [0, 0.285, 0], [0, 0, 0], [1, 0.7, 1]),
+};
+const deskLamp = () => {
+  const m = mat(C.black, 'satin');
+  return group(
+    drum(0.085, 0.022, m, 0.008),
+    put(cyl(0.008, 0.008, 0.34, m), [-0.045, 0.18, 0], [0, 0, 0.28]),
+    put(cyl(0.008, 0.008, 0.27, m), [0.01, 0.42, 0], [0, 0, -0.92]),
+    put(ball(0.016, m), [-0.092, 0.345, 0]),
+    put(group(turned([[0.036, 0.08], [0.09, 0], [0.095, 0], [0.04, 0.085], [0, 0.09]], m, 48), put(ball(0.036, glow('#ffdca0', 5)), [0, 0.022, 0])), [0.13, 0.45, 0], [0, 0, 0.35]),
   );
-/** 桌面上的东西都朝着椅子 */
-const onDesk = (o: THREE.Object3D, z: number, x = 0) => put(o, [DESK + x, DESKTOP, z], [0, -Math.PI / 2, 0]);
-
-/** 地上的衣服：剪出来的样子，一眼认得出是什么 */
-const shirt = (color: string) => {
-  const s = new THREE.Shape();
-  s.moveTo(-0.075, 0.2);
-  s.quadraticCurveTo(0, 0.12, 0.075, 0.2);
-  s.lineTo(0.14, 0.18);
-  s.lineTo(0.28, 0.06);
-  s.lineTo(0.2, -0.03);
-  s.lineTo(0.145, 0.02);
-  s.lineTo(0.15, -0.24);
-  s.lineTo(-0.15, -0.24);
-  s.lineTo(-0.145, 0.02);
-  s.lineTo(-0.2, -0.03);
-  s.lineTo(-0.28, 0.06);
-  s.lineTo(-0.14, 0.18);
-  s.closePath();
-  return lay(s, 0.036, mat(color), 0.016);
 };
-const sock = (color: string, band: string) => {
-  const s = new THREE.Shape();
-  s.moveTo(-0.04, 0.13);
-  s.lineTo(0.04, 0.13);
-  s.lineTo(0.04, 0.0);
-  s.quadraticCurveTo(0.05, -0.02, 0.1, -0.03);
-  s.absarc(0.1, -0.07, 0.04, Math.PI / 2, -Math.PI / 2, true);
-  s.lineTo(0, -0.11);
-  s.quadraticCurveTo(-0.045, -0.1, -0.04, -0.03);
-  s.closePath();
-  return group(lay(s, 0.03, mat(color), 0.013), put(box(0.086, 0.034, 0.03, mat(band), 0.008), [0, 0.016, -0.115]));
-};
-
-/** 收拾房间的几样，摆在右前方的空地上 */
-const CLEAR: P3 = [1.3, 0, 1.12];
+const game = () =>
+  drawn(480, 270, (c) => {
+    const sky = c.createLinearGradient(0, 0, 0, 270);
+    sky.addColorStop(0, '#2d1b5e');
+    sky.addColorStop(1, '#ff7d5a');
+    c.fillStyle = sky;
+    c.fillRect(0, 0, 480, 270);
+    c.fillStyle = '#ffd86b';
+    c.beginPath();
+    c.arc(330, 130, 46, 0, 7);
+    c.fill();
+    c.fillStyle = '#3a2450';
+    c.beginPath();
+    c.moveTo(0, 200);
+    for (const [x, y] of [[70, 130], [130, 185], [210, 110], [290, 190], [370, 140], [480, 205], [480, 270], [0, 270]]) c.lineTo(x, y);
+    c.fill();
+    c.fillStyle = '#25d0a0';
+    c.fillRect(0, 226, 480, 44);
+    c.fillStyle = '#fff';
+    c.font = '700 40px "Door Face", sans-serif';
+    c.fillText('2 : 1', 22, 48);
+    c.fillStyle = '#ff3f5f';
+    c.fillRect(120, 176, 34, 50);
+    c.fillStyle = '#4cc3ff';
+    c.fillRect(262, 176, 34, 50);
+  });
 
 export const FURNISH: Record<Habit, Make[]> = {
   // 几点睡：墙上的钟；窗外的天色在 stage.ts 的 MOODS
-  sleep: HOURS.map((h) => ({ p }) => put(clock(p, h), [DOORWAY, 2.74, BACK])),
-  // 几点起：床头的闹钟，还有卷帘放多低
-  wake: ALARMS.map((t, i) => ({ p }) => group(put(alarm(p, t), NIGHT, [0, 0.1, 0]), blind(p, BLINDS[i]))),
+  sleep: HOURS.map((h) => ({ p }) => put(clock(p, h), [DOORWAY, 2.56, BACK])),
+  // 几点起：床头的闹钟，还有窗帘拉开多少
+  wake: ALARMS.map((t, i) => () => group(put(alarm(t), NIGHT, [0, 0.06, 0]), curtains(CURTAINS[i]))),
   clean: [
-    ({ p }) =>
-      put(group(drum(0.2, 0.085, mat(p.pale, 'satin'), 0.03), put(drum(0.075, 0.026, mat(p.pop, 'satin'), 0.01), [0, 0.078, 0]), put(ball(0.01, glow('#8dffb8', 2)), [0, 0.06, 0.196])), [CLEAR[0], 0.012, CLEAR[2]]),
+    // 天天打扫：水桶、拖把、喷壶
     ({ p }) =>
       put(
-        group(column(0.21, 0.32, 18, mat(p.pop2)), ...[p.pale, p.pop, p.pale].map((c, i) => put(box(0.3, 0.07, 0.24, mat(c), 0.034), [0, 0.33 + i * 0.066, 0], [0, 0.2 + i * 0.12, 0]))),
+        group(
+          pail(p.pop),
+          put(group(put(cyl(0.0125, 0.0125, 1.05, wood(C.kraft)), [0, 0.62, 0]), put(cyl(0.03, 0.045, 0.08, mat('#2d6b9c', 'satin')), [0, 0.1, 0]), ...Array.from({ length: 16 }, (_, i) => rope([[0, 0.09, 0], [Math.cos(i * 2.4) * 0.05, 0.05, Math.sin(i * 2.4) * 0.05], [Math.cos(i * 2.4) * 0.085, -0.03, Math.sin(i * 2.4) * 0.085]], 0.011, cloth('#f2efe7'), 8))), [0.02, 0.17, -0.02], [0.02, 0, -0.3]),
+          put(group(put(turned([[0, 0], [0.045, 0], [0.05, 0.01], [0.05, 0.13], [0.022, 0.175], [0.018, 0.2], [0, 0.2]], mat(p.pop2, 'gloss')), [0, 0, 0]), put(box(0.1, 0.035, 0.034, mat(C.paper, 'satin'), 0.008), [-0.016, 0.222, 0]), put(box(0.012, 0.055, 0.014, mat(RED, 'satin'), 0.004), [-0.036, 0.186, 0], [0, 0, -0.35])), [-0.3, 0, 0.1], [0, 0.35, 0], 1.15),
+        ),
         CLEAR,
       ),
-    ({ p }) => group(put(shirt(p.pop), [CLEAR[0], 0, CLEAR[2]], [0, 0.5, 0]), put(sock(p.pale, p.pop2), [CLEAR[0] - 0.5, 0, CLEAR[2] + 0.2], [0, 0.4, 0]), put(sock(p.pale, p.pop2), [CLEAR[0] + 0.45, 0, CLEAR[2] - 0.22], [0, -1.1, 0])),
+    // 一周几次：叠好的毛巾放在篮子里
+    ({ p }) =>
+      put(group(basket(), ...[p.pop2, C.paper, p.pop].map((c, i) => put(box(0.29, 0.07, 0.23, cloth(c), 0.034), [0, 0.39 + i * 0.062, 0], [0, 0.18 + i * 0.1, 0]))), CLEAR),
+    // 一周一次：篮子满了，衣服搭在外面，地上一件
+    ({ p }) =>
+      group(
+        put(basket(), [CLEAR[0] + 0.12, 0, CLEAR[2] - 0.12]),
+        put(laid(SHIRT, 0.1, cloth(p.pop2), 4), [CLEAR[0] + 0.12, 0.37, CLEAR[2] - 0.12], [0.12, 0.7, 0.16], [0.72, 1.6, 0.72]),
+        put(laid(JEANS, 0.09, cloth(DENIM), 9), [CLEAR[0] + 0.04, 0.42, CLEAR[2] - 0.1], [0.3, 2.2, -0.24], [0.6, 1.2, 0.6]),
+        put(laid(SHIRT, 0.075, cloth(p.pop), 2), [CLEAR[0] - 0.42, 0, CLEAR[2] + 0.14], [0, 0.5, 0]),
+      ),
+    // 想起来再说：衣服堆成一堆，披萨盒、易拉罐、纸团
     ({ p }) => {
       const r = rng(4);
-      const g = group(
-        put(shirt(p.pop), [CLEAR[0] - 0.05, 0, CLEAR[2] + 0.02], [0, 0.5, 0]),
-        put(shirt(p.pop2), [CLEAR[0] + 0.3, 0.036, CLEAR[2] - 0.12], [0.03, -0.7, 0.05]),
-        put(shirt(p.ink), [CLEAR[0] - 0.42, 0.02, CLEAR[2] - 0.2], [0, 1.9, 0.04]),
-        put(sock(p.pale, p.pop), [CLEAR[0] - 0.55, 0, CLEAR[2] + 0.26], [0, 0.9, 0]),
-        put(sock(p.pale, p.pop), [CLEAR[0] + 0.52, 0, CLEAR[2] + 0.2], [0, -0.6, 0]),
-        // 吃完没扔的披萨盒
-        put(box(0.4, 0.045, 0.4, mat(p.pop2), 0.006), [0.16, 0.05, 1.26], [0, 0.4, 0]),
-        put(box(0.4, 0.014, 0.4, mat(p.pop2), 0.004), [0.08, 0.22, 1.08], [-1.1, 0.4, 0]),
-        put(drum(0.165, 0.016, mat(p.pale), 0.007), [0.16, 0.072, 1.26]),
-        ...[[-0.07, 0.03], [0.05, 0.08], [0.06, -0.06], [-0.04, -0.09]].map(([x, z]) => put(cyl(0.032, 0.032, 0.006, mat(p.pop)), [0.16 + x, 0.09, 1.26 + z])),
+      const [x, , z] = CLEAR;
+      return group(
+        put(laid(JEANS, 0.1, cloth(DENIM), 5), [x + 0.2, 0, z - 0.04], [0, 1.3, 0], 1.08),
+        put(laid(SHIRT, 0.1, cloth(p.pop), 2), [x - 0.14, 0.01, z + 0.08], [0, 0.4, 0], 1.02),
+        put(laid(SHIRT, 0.13, cloth(p.pop2), 6), [x + 0.16, 0.06, z - 0.16], [0.03, -0.7, 0.04], 0.95),
+        put(laid(SHIRT, 0.15, cloth('#33353b'), 8), [x - 0.02, 0.1, z - 0.14], [0.03, 2.1, -0.04], 0.74),
+        put(laid(SOCK, 0.04, cloth(C.linen), 3), [x - 0.52, 0, z + 0.2], [0, 0.9, 0]),
+        put(laid(SOCK, 0.04, cloth(C.linen), 4), [x + 0.02, 0.13, z + 0.12], [0.3, -0.6, 0]),
+        put(pizza(p), [0.3, 0.02, 1.13], [0, 0.3, 0]),
+        ...[[-0.16, 1.24, RED], [-0.32, 1.06, '#2f6ea5']].map(([a, b, c], i) => put(can(c as string), [a as number, i ? 0.034 : 0.022, b as number], i ? [Math.PI / 2, 0, 0.9] : [0, 0, 0])),
+        ...Array.from({ length: 5 }, (_, i) => put(crumple(0.05, mat('#d9d3c6'), 50 + i), [-0.72 + r() * 0.6, 0.04, 1.24 + r() * 0.14])),
       );
-      for (let i = 0; i < 6; i++) g.add(put(crumple(0.055, mat(p.pale), 50 + i), [-1.1 + r() * 1.0, 0.045, 1.22 + r() * 0.24]));
-      return g;
     },
   ],
   cook: [
     ({ p }) => {
-      const z = BACK + 0.29;
       const g = group(
-        put(pot(p, p.pop), [MID - 0.32, COUNTER, z]),
-        put(wisp(p.pale, 0.34, 0.011), [MID - 0.32, COUNTER + 0.24, z]),
-        put(pan(p), [MID + 0.02, COUNTER, z], [0, -0.7, 0]),
-        put(lay(tablet(0.3, 0.2, 0.05), 0.024, mat(p.soft), 0.008), [MID + 0.38, COUNTER, z + 0.03], [0, 0.15, 0]),
-        put(ball(0.045, mat(p.pop, 'satin')), [MID + 0.33, COUNTER + 0.066, z]),
-        put(ball(0.045, mat(p.pop, 'satin')), [MID + 0.43, COUNTER + 0.066, z + 0.05]),
-        put(pill(0.026, 0.12, mat(p.leaf)), [MID + 0.42, COUNTER + 0.05, z - 0.05], [0, 0.4, Math.PI / 2]),
+        onCounter(pot(p.pop), -0.44, 0.0),
+        put(steam(0.42, 0.07), [MID - 0.44, COUNTER + 0.2, BACK + 0.28]),
+        onCounter(pan(true), -0.08, 0.1, -0.35),
+        // 砧板、番茄、胡萝卜、青菜
+        onCounter(box(0.34, 0.024, 0.24, wood('#d2a268'), 0.006), 0.38, 0.08, 0.12),
+        ...[[0.31, 0.05], [0.4, 0.0], [0.27, 0.13]].map(([x, z]) => onCounter(put(group(put(apple('#d23a22', 0.043), [0, 0.066, 0])), [0, 0, 0]), x, z)),
+        ...[0, 1].map((i) => onCounter(group(put(cyl(0.021, 0.006, 0.17, mat('#e67a25', 'satin')), [0, 0.036, 0], [0, 0, Math.PI / 2])), 0.43, 0.1 + i * 0.045, 0.3 + i * 0.12)),
+        ...Array.from({ length: 7 }, (_, i) => put(blade(0.15, 0.075, 0.7, leafy('#6fae4a')), [MID + 0.5, COUNTER + 0.03, BACK + 0.3], [-0.2, i * 0.9, 0])),
         // 挂着的铲子、勺子
-        put(pill(0.011, 0.84, mat(p.deep, 'satin')), [MID, 1.34, BACK + 0.05], [0, 0, Math.PI / 2]),
+        put(pill(0.007, 0.62, mat(C.steel, 'metal')), [MID + 0.24, 1.335, BACK + 0.05], [0, 0, Math.PI / 2]),
       );
-      [[0.12, p.pop2], [0.24, p.pale], [0.36, p.pop2]].forEach(([x, c], i) =>
-        g.add(put(group(put(box(0.018, 0.17, 0.012, mat(c as string), 0.005), [0, -0.085, 0]), put(cut(i === 1 ? tablet(0.075, 0.1, 0.036) : tablet(0.075, 0.075, 0.0374), 0.012, mat(c as string), 0.004), [0, -0.2, -0.006])), [MID + (x as number), 1.34, BACK + 0.07])),
+      [0.02, 0.16, 0.3, 0.44].forEach((x, i) =>
+        g.add(put(group(put(pill(0.006, 0.15, mat(C.steel, 'metal')), [0, -0.09, 0]), i % 2 ? put(put(ball(0.036, mat(C.steel, 'metal')), [0, 0, 0], [0, 0, 0], [1, 1.2, 0.35]), [0, -0.2, 0]) : put(box(0.062, 0.085, 0.005, mat(i ? C.black : C.steel, i ? 'satin' : 'metal'), 0.002), [0, -0.205, 0])), [MID + x, 1.335, BACK + 0.062])),
       );
       return g;
     },
-    ({ p }) => group(put(pot(p, p.pop), [MID - 0.24, COUNTER, BACK + 0.29]), put(pan(p), [MID + 0.14, COUNTER, BACK + 0.29], [0, -0.7, 0])),
+    ({ p }) => group(onCounter(pot(p.pop), -0.42, 0.0), onCounter(pan(false), -0.08, 0.1, -0.35), onCounter(turned([[0, 0], [0.05, 0], [0.058, 0.01], [0.058, 0.16], [0.05, 0.16], [0.05, 0.02], [0, 0.02]], mat(C.paper, 'gloss')), 0.42, -0.05), ...[-0.18, 0.02, 0.2].map((a, i) => put(pill(0.009, 0.24, wood('#c9965a')), [MID + 0.42 + a * 0.12, COUNTER + 0.2, BACK + 0.23], [a * 0.5, 0, -a - i * 0.02]))),
     ({ p }) =>
       group(
-        // 微波炉和水壶
-        put(cut(tablet(0.46, 0.27, 0.06), 0.3, mat(p.pale, 'satin'), 0.02), [MID - 0.22, COUNTER + 0.135, BACK + 0.12]),
-        put(cut(tablet(0.27, 0.18, 0.05), 0.006, mat(p.ink, 'gloss'), 0.002), [MID - 0.28, COUNTER + 0.135, BACK + 0.419]),
-        put(drum(0.03, 0.02, mat(p.pop, 'satin'), 0.008), [MID - 0.06, COUNTER + 0.17, BACK + 0.415], [Math.PI / 2, 0, 0]),
-        put(turned([[0, 0], [0.095, 0], [0.1, 0.01], [0.075, 0.2], [0.06, 0.215], [0, 0.22]], mat(p.pop, 'satin')), [MID + 0.3, COUNTER, BACK + 0.29]),
-        put(ring(0.075, 0.014, mat(p.ink), Math.PI), [MID + 0.375, COUNTER + 0.115, BACK + 0.29], [0, 0, -Math.PI / 2]),
-        put(ball(0.02, mat(p.ink)), [MID + 0.3, COUNTER + 0.235, BACK + 0.29]),
+        // 微波炉和电水壶
+        put(box(0.56, 0.32, 0.36, mat('#e4e3df', 'satin'), 0.012), [MID - 0.25, COUNTER + 0.17, BACK + 0.23]),
+        put(box(0.36, 0.23, 0.008, mat('#0e0f10', 'gloss'), 0.003), [MID - 0.315, COUNTER + 0.17, BACK + 0.413]),
+        put(pill(0.008, 0.2, mat(C.steel, 'metal')), [MID - 0.105, COUNTER + 0.17, BACK + 0.43]),
+        put(screen(0.085, 0.04, printed('0:45', { w: 256, h: 120, size: 104, ink: '#7dffb0', bg: '#04100a' })), [MID - 0.03, COUNTER + 0.265, BACK + 0.4115]),
+        ...[0, 1, 2].flatMap((y) => [0, 1, 2].map((x) => put(box(0.02, 0.016, 0.004, mat('#b9b8b3'), 0.002), [MID - 0.058 + x * 0.028, COUNTER + 0.205 - y * 0.028, BACK + 0.411]))),
+        onCounter(
+          group(
+            drum(0.09, 0.02, mat(C.black, 'satin'), 0.006),
+            put(turned([[0, 0], [0.085, 0], [0.09, 0.01], [0.066, 0.2], [0.058, 0.212], [0, 0.216]], mat(C.steel, 'metal'), 56), [0, 0.02, 0]),
+            put(cut(tablet(0.034, 0.18, 0.016), 0.03, mat(C.black, 'satin'), 0.008), [0.112, 0.135, -0.015], [0, 0, 0.12]),
+            put(box(0.06, 0.018, 0.03, mat(C.black, 'satin'), 0.006), [0.085, 0.222, 0]),
+            put(cyl(0.012, 0.024, 0.05, mat(C.steel, 'metal')), [-0.078, 0.2, 0], [0, 0, 0.9]),
+          ),
+          0.36, 0.03, -0.3,
+        ),
+        onCounter(mug(p.pop, 1.05), 0.17, 0.12, 0.5),
       ),
-    ({ p }) => {
-      const cup = (x: number, z: number, c: string) =>
-        group(put(turned([[0, 0], [0.05, 0], [0.068, 0.15], [0, 0.15]], mat(c)), [x, COUNTER, z]), put(drum(0.073, 0.018, mat(p.pale), 0.006), [x, COUNTER + 0.15, z]), put(cyl(0.007, 0.007, 0.12, mat(p.ink)), [x + 0.02, COUNTER + 0.21, z], [0, 0, -0.2]));
-      return group(
-        put(box(0.3, 0.34, 0.18, mat(p.pop2), 0.006), [MID - 0.24, COUNTER + 0.17, BACK + 0.28], [0, 0.16, 0]),
-        put(ring(0.055, 0.009, mat(p.ink), Math.PI), [MID - 0.24, COUNTER + 0.34, BACK + 0.28], [0, 0.16, 0]),
-        put(cyl(0.07, 0.07, 0.004, mat(p.pop)), [MID - 0.225, COUNTER + 0.18, BACK + 0.372], [Math.PI / 2, 0, -0.16]),
-        cup(MID + 0.1, BACK + 0.34, p.pop),
-        cup(MID + 0.32, BACK + 0.27, p.pop),
-      );
-    },
+    ({ p }) => group(onCounter(bag(p), -0.38, -0.02, 0.2), onCounter(pail2go(p), -0.1, 0.06, -0.15), onCounter(pail2go(p), 0.12, -0.02, 0.35), onCounter(cup(p.pop2), 0.32, 0.08), onCounter(cup(p.pop2), 0.47, -0.02), ...[0, 1].map((i) => onCounter(put(group(put(cyl(0.004, 0.003, 0.24, wood('#d8b27a')), [0, 0.008, 0], [0, 0, Math.PI / 2])), [0, 0, 0]), 0.02, 0.2 + i * 0.016, 0.12 + i * 0.05))),
   ],
   guests: [
     ({ p }) => group(...seats(p, 1)),
-    ({ p }) => group(put(table(p, false), [MID, 0.026, 0.44]), ...seats(p, 2)),
-    ({ p }) => group(put(table(p, false), [MID, 0.026, 0.44]), ...seats(p, 4)),
-    ({ p }) => group(put(table(p, true), [MID, 0.026, 0.44]), ...seats(p, 4), fairyLights(p)),
+    ({ p }) => group(table(p, 1), ...seats(p, 2)),
+    ({ p }) => group(table(p, 2), ...seats(p, 4)),
+    ({ p }) => group(table(p, 3), ...seats(p, 4), fairyLights()),
   ],
   music: [
-    ({ p }) => put(cactus(p, p.pop2), [-1.86, 0, 1.0], [0, 0.25, 0]),
-    ({ p }) => {
-      const m = mat(p.pop, 'satin');
-      return put(
-        group(
-          column(0.18, 0.42, 18, mat(p.body, 'satin')),
-          put(drum(0.2, 0.04, mat(p.body, 'satin')), [0, 0.42, 0]),
-          // 架在一颗球上的耳机
-          put(ball(0.12, mat(p.pale)), [0, 0.57, 0]),
-          put(ring(0.145, 0.018, m, Math.PI), [0, 0.585, 0]),
-          ...[-1, 1].map((s) => put(drum(0.075, 0.06, m, 0.022), [s * 0.12, 0.57, 0], [0, 0, s * -Math.PI / 2])),
-        ),
-        [-1.88, 0, 1.0],
-        [0, 0.3, 0],
-      );
-    },
-    ({ p }) => {
-      // PlaVin 的唱机
-      const spine = [p.pop, p.pale, p.deep, p.pop2, p.ink, p.soft];
-      return put(
-        group(
-          put(box(0.62, 0.06, 0.44, mat(p.body, 'satin'), 0.02), [0, 0.4, 0]),
-          put(box(0.62, 0.06, 0.44, mat(p.body, 'satin'), 0.02), [0, 0.05, 0]),
-          ...[-1, 1].map((s) => put(box(0.05, 0.36, 0.44, mat(p.body, 'satin'), 0.018), [s * 0.285, 0.225, 0])),
-          put(box(0.52, 0.3, 0.02, mat(p.deep)), [0, 0.225, -0.2]),
-          ...Array.from({ length: 13 }, (_, i) => put(box(0.034, 0.27 - ((i * 3) % 4) * 0.005, 0.3, mat(spine[(i * 5) % 6]), 0.003), [-0.228 + i * 0.038, 0.216, 0.03])),
-          put(box(0.5, 0.06, 0.38, mat(p.pop, 'satin'), 0.024), [0, 0.46, 0]),
-          put(drum(0.17, 0.016, mat(p.ink, 'gloss'), 0.004), [-0.05, 0.49, 0]),
-          put(cyl(0.058, 0.058, 0.004, mat(p.pop2)), [-0.05, 0.508, 0]),
-          put(drum(0.03, 0.045, mat(p.pale, 'satin'), 0.01), [0.18, 0.49, -0.11]),
-          put(pill(0.009, 0.2, mat(p.pale, 'satin')), [0.145, 0.53, -0.01], [Math.PI / 2, 0, 0.33]),
-        ),
-        [-1.84, 0, 1.0],
-        [0, 0.24, 0],
-      );
-    },
-    ({ p }) => {
-      const body = new THREE.Shape();
-      body.moveTo(0, 0);
-      body.bezierCurveTo(0.23, 0, 0.27, 0.19, 0.17, 0.28);
-      body.bezierCurveTo(0.12, 0.33, 0.19, 0.45, 0.09, 0.49);
-      body.bezierCurveTo(0.05, 0.505, -0.05, 0.505, -0.09, 0.49);
-      body.bezierCurveTo(-0.19, 0.45, -0.12, 0.33, -0.17, 0.28);
-      body.bezierCurveTo(-0.27, 0.19, -0.23, 0, 0, 0);
-      const guitar = group(
-        cut(body, 0.09, mat(p.pop, 'satin'), 0.024),
-        put(cyl(0.058, 0.058, 0.004, mat(p.ink)), [0, 0.31, 0.09], [Math.PI / 2, 0, 0]),
-        put(box(0.14, 0.03, 0.016, mat(p.ink), 0.007), [0, 0.15, 0.094]),
-        put(box(0.054, 0.54, 0.026, mat(p.ink), 0.008), [0, 0.7, 0.086]),
-        put(box(0.09, 0.15, 0.024, mat(p.pop, 'satin'), 0.011), [0, 1.03, 0.08]),
-        ...[-1, 1].flatMap((s) => [0.99, 1.03, 1.07].map((y) => put(ball(0.013, mat(p.pale)), [s * 0.056, y, 0.08]))),
-        ...[-0.015, -0.005, 0.005, 0.015].map((x) => put(box(0.0024, 0.86, 0.0024, mat(p.pale), 0.0005), [x, 0.58, 0.103])),
-      );
-      return group(
-        put(cut(tablet(0.5, 0.44, 0.06), 0.24, mat(p.ink, 'satin'), 0.02), [-1.98, 0.22, 0.72]),
-        put(cut(tablet(0.41, 0.28, 0.04), 0.006, mat(p.deep), 0.002), [-1.98, 0.18, 0.957]),
-        ...[0, 1, 2].map((i) => put(drum(0.018, 0.016, mat(p.pale), 0.005), [-2.1 + i * 0.075, 0.385, 0.956], [Math.PI / 2, 0, 0])),
-        put(guitar, [-1.62, 0.01, 1.08], [-0.22, 0.12, 0.06]),
-      );
-    },
-  ],
-  pets: [
-    ({ p, coat }) => put(cat(p, coat), [BED + 0.08, 0.535, 0.1], [0, 0.35, 0], 1.45),
-    ({ p }) =>
-      // 给它留着的窝和球
-      group(put(ring(0.21, 0.085, mat(p.pop2)), [NEST[0], 0.085, NEST[2]], [Math.PI / 2, 0, 0]), put(drum(0.2, 0.06, mat(p.pale), 0.02), NEST), put(ball(0.058, mat(p.pop, 'satin')), [NEST[0] + 0.42, 0.058, NEST[2] + 0.12])),
-    ({ p }) => put(sign(p, 0.15, paw(p.ink)), [-0.72, 1.78, BACK]),
+    ({ p }) => put(shh(p), [TUNES[0] + 0.05, 0, TUNES[2] - 0.08], [0, 0.16, 0]),
     ({ p }) =>
       put(
         group(
-          drum(0.15, 0.56, mat(p.pale, 'satin'), 0.045),
-          ...Array.from({ length: 7 }, (_, i) => put(ring(0.1495, 0.005, mat(p.body)), [0, 0.09 + i * 0.035, 0], [Math.PI / 2, 0, 0])),
-          put(drum(0.09, 0.01, mat(p.pop, 'satin'), 0.004), [0, 0.556, 0]),
-          put(ball(0.012, glow('#9fd8ff', 2)), [0, 0.45, 0.148]),
+          // 小圆凳上架着耳机
+          put(drum(0.2, 0.03, wood(p.wood), 0.01), [0, 0.42, 0]),
+          ...[0.5, 2.6, 4.7].map((a) => put(cyl(0.017, 0.012, 0.44, wood(p.wood)), [Math.cos(a) * 0.135, 0.21, Math.sin(a) * 0.135], [Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12])),
+          put(headphones(p), [0, 0.45, 0], [0, 0.1, 0], 1.12),
         ),
-        NEST,
+        TUNES, [0, 0.2, 0],
       ),
+    // PlaVin 的唱机
+    ({ p }) => put(turntable(p), [TUNES[0] + 0.04, 0, TUNES[2]], [0, 0.2, 0]),
+    () =>
+      group(
+        put(amp(), [TUNES[0] - 0.12, 0, TUNES[2] - 0.22], [0, 0.18, 0]),
+        put(guitar(), [TUNES[0] + 0.24, 0.02, TUNES[2] + 0.1], [-0.2, 0.1, 0.1]),
+        ...[-1, 1].map((s) => rope([[TUNES[0] + 0.24 + s * 0.13, 0.012, TUNES[2] + 0.26], [TUNES[0] + 0.24 + s * 0.09, 0.05, TUNES[2] + 0.14], [TUNES[0] + 0.24 + s * 0.03, 0.34, TUNES[2] - 0.02]], 0.009, mat(C.black, 'satin'), 20)),
+      ),
+  ],
+  pets: [
+    ({ coat }) => put(cat(coat), [BED + 0.1, 0.605, 0.2], [0, 0.22, 0], 1.12),
+    ({ p }) =>
+      // 给它留着的窝、饭盆和球，墙上一块绿圈的牌子
+      group(
+        put(welcome(0.13), PET_SIGN),
+        put(group(put(ring(0.23, 0.085, cloth(p.pop2)), [0, 0.085, 0], [Math.PI / 2, 0, 0], [1.1, 0.9, 1]), put(cushion(0.42, 0.34, 0.1, cloth('#f2ece0'), 2), [0, 0.07, 0])), NEST),
+        put(
+          group(
+            turned([[0, 0], [0.105, 0], [0.108, 0.008], [0.088, 0.058], [0.08, 0.058], [0.07, 0.02], [0, 0.018]], mat(C.steel, 'metal'), 48),
+            ...Array.from({ length: 30 }, (_, i) => put(ball(0.0125, mat('#8a552c')), [Math.cos(i * 2.4) * 0.06 * Math.sqrt(i / 30), 0.036 + (i % 3) * 0.009, Math.sin(i * 2.4) * 0.06 * Math.sqrt(i / 30)])),
+          ),
+          [NEST[0] + 0.44, 0, NEST[2] + 0.16],
+        ),
+        put(ball(0.05, cloth('#cfe04a')), [NEST[0] + 0.3, 0.05, NEST[2] + 0.3]),
+      ),
+    () => put(sign(0.115, paw), PET_SIGN),
+    () => put(sign(0.175, paw), PET_SIGN),
   ],
   share: [
     ({ p }) =>
       group(
         shelfBoard(p, LOW),
-        ...[p.pop, p.pale, p.pop2, p.pale].map((c, i) => onShelf(mug(c), -0.46 + i * 0.145, LOW, 0.4)),
-        onShelf(bowl(p.pale), 0.2, LOW),
-        ...[[0.15, p.pop], [0.25, p.pop], [0.2, p.leaf]].map(([x, c], i) => put(ball(0.052, mat(c as string, 'satin')), [MID + (x as number), LOW + 0.1, BACK + 0.1 + i * 0.03])),
-        onShelf(books(p, 3), 0.45, LOW),
+        // 随便用：一碗水果、零食罐，立着一张卡
+        onShelf(group(bowl(C.paper, 0.15), ...[[-0.06, 0.02, '#d8a321'], [0.05, 0.03, '#c8321f'], [0, -0.05, '#7aa23a'], [0.01, 0.06, '#e58427']].map(([x, z, c]) => put(apple(c as string, 0.05), [x as number, 0.125, z as number])), put(apple('#c8321f', 0.05), [0, 0.18, 0])), -0.42, LOW),
+        onShelf(jar('#a8672f'), -0.18, LOW),
+        onShelf(jar('#e9d9b4', 0.06, 0.21), -0.03, LOW),
+        onShelf(put(group(put(box(0.36, 0.19, 0.008, mat(C.paper), 0.002), [0, 0.095, 0]), put(print(0.35, 0.18, helpYourself(), 0.8), [0, 0.095, 0.005])), [0, 0, 0]), 0.24, LOW, -0.06, 0.05),
+        onShelf(mug(p.pop, 1.15), 0.52, LOW, 0.5),
       ),
     ({ p }) =>
       group(
         shelfBoard(p, LOW),
-        ...[p.pop, p.pop2].map((c, i) => onShelf(mug(c), -0.42 + i * 0.16, LOW, 0.4)),
-        onShelf(bowl(p.pale), 0.06, LOW),
-        onShelf(books(p, 2), 0.4, LOW),
-        // 便利贴：用之前说一声
-        ...[[0.32, p.pop2, 0.06], [0.47, p.pop, -0.08]].map(([x, c, a]) => put(box(0.115, 0.115, 0.004, mat(c as string), 0.001), [MID + (x as number), LOW + 0.21, BACK + 0.004], [0, 0, a as number])),
+        // 先问一声：样样贴着便条
+        onShelf(carton(0.2, 0.3, 0.08, p.pop, C.paper), -0.44, LOW, 0.1),
+        onShelf(jar('#a8672f', 0.08, 0.2), -0.13, LOW),
+        onShelf(teapot(p.pop2), 0.17, LOW),
+        onShelf(mug(C.paper, 1.2), 0.5, LOW, 0.4),
+        ...[[-0.43, 0.13, 0.09], [-0.12, 0.09, 0.09], [0.17, 0.08, 0.13], [0.49, 0.085, 0.07]].map(([x, y, z], i) => onShelf(note('ASK', 0.15), x, LOW + y, 0, z + i * 0.001)),
       ),
     ({ p }) =>
       group(
         shelfBoard(p, LOW),
-        onShelf(pot(p, p.pop2, 0.12, 0.12), -0.36, LOW),
-        ...[0, 1, 2, 3].map((i) => onShelf(turned([[0, 0], [0.075, 0], [0.13, 0.024], [0.126, 0.03], [0.07, 0.01], [0, 0.01]], mat(i % 2 ? p.pop : p.pale, 'satin')), 0.0, LOW + i * 0.02)),
-        onShelf(turned([[0, 0], [0.056, 0], [0.062, 0.008], [0.062, 0.15], [0.052, 0.15], [0.052, 0.01], [0, 0.01]], mat(p.pop, 'satin')), 0.38, LOW),
-        ...[0, 1, 2].map((i) => put(pill(0.009, 0.22, mat(p.pale)), [MID + 0.36 + i * 0.022, LOW + 0.17, BACK + 0.13], [0, i, (i - 1) * 0.2])),
+        // 只有厨房用品：锅、盘子、碗、一罐勺子
+        onShelf(pot(p.pop2, 0.125, 0.13), -0.42, LOW),
+        ...Array.from({ length: 7 }, (_, i) => onShelf(turned([[0, 0], [0.07, 0], [0.13, 0.018], [0.127, 0.022], [0.066, 0.006], [0, 0.006]], mat(i % 3 ? C.paper : p.pop, 'gloss'), 56), -0.08, LOW + i * 0.0135)),
+        ...[0, 1, 2].map((i) => onShelf(bowl(C.paper, 0.095), 0.2, LOW + i * 0.028)),
+        onShelf(turned([[0, 0], [0.056, 0], [0.06, 0.008], [0.06, 0.15], [0.052, 0.15], [0.052, 0.02], [0, 0.02]], mat(p.pop, 'gloss')), 0.46, LOW),
+        ...[-0.22, -0.05, 0.12, 0.26].map((a, i) => put(group(put(pill(0.007, 0.2, mat(C.steel, 'metal')), [0, 0.1, 0]), put(put(ball(0.022, mat(C.steel, 'metal')), [0, 0, 0], [0, 0, 0], [1, 1.4, 0.4]), [0, 0.22, 0])), [MID + 0.46 + a * 0.08, LOW + 0.06, BACK + 0.13 + (i % 2) * 0.02], [0, 0, -a])),
       ),
-    ({ p }) => {
-      // 两扇小柜门，各挂各的锁
-      const g = group(put(cut(tablet(1.18, 0.46, 0.08), 0.28, mat(p.body, 'satin'), 0.024), [MID, LOW + 0.17, BACK + 0.005]));
-      for (const s of [-1, 1])
-        g.add(
-          put(cut(tablet(0.52, 0.36, 0.05), 0.022, mat(s < 0 ? p.pop : p.pop2, 'satin'), 0.008), [MID + s * 0.275, LOW + 0.17, BACK + 0.283]),
-          put(ring(0.026, 0.008, mat(p.pale, 'satin')), [MID + s * 0.09, LOW + 0.195, BACK + 0.315]),
-          put(cut(tablet(0.075, 0.062, 0.016), 0.026, mat(p.ink, 'satin'), 0.007), [MID + s * 0.09, LOW + 0.15, BACK + 0.304]),
-        );
-      return g;
-    },
+    // 各用各的：两个铁皮柜，各挂各的锁
+    ({ p }) => lockers(p),
   ],
   smoke: [
     ({ p }) =>
       put(
         group(
-          turned([[0, 0], [0.075, 0], [0.085, 0.036], [0.072, 0.036], [0.062, 0.014], [0, 0.014]], mat(p.pop, 'satin')),
-          put(pill(0.011, 0.1, mat(p.pale)), [0.05, 0.05, 0.01], [0, 0, -1.15]),
-          put(ball(0.013, glow('#ff6a2c', 3)), [0.104, 0.074, 0.01]),
-          put(wisp(p.pale, 0.52, 0.01), [0.105, 0.1, 0.01]),
+          turned([[0, 0], [0.09, 0], [0.1, 0.008], [0.102, 0.04], [0.088, 0.04], [0.074, 0.014], [0, 0.012]], mat('#2f3336', 'gloss'), 56),
+          ...[[-0.03, 0.02, 0.5], [0.02, -0.03, 2.2], [0.0, 0.03, 1.2]].map(([x, z, a]) => put(cyl(0.0075, 0.0075, 0.04, mat('#d9954e')), [x, 0.022, z], [Math.PI / 2, 0, a])),
+          put(group(put(cyl(0.0085, 0.0085, 0.1, mat('#fdfbf5')), [0, 0.03, 0]), put(cyl(0.0087, 0.0087, 0.042, mat('#d9954e')), [0, 0.101, 0]), put(cyl(0.0088, 0.0084, 0.012, glow('#ff5a1f', 4)), [0, -0.026, 0])), [0.045, 0.05, 0.03], [0.1, 0, -1.2]),
+          put(steam(0.62, 0.035, 0.6, 4), [0.018, 0.05, 0.03]),
+          // 烟盒和打火机
+          put(group(put(box(0.105, 0.155, 0.045, mat('#f4f1ea', 'satin'), 0.003), [0, 0.0775, 0]), put(box(0.106, 0.075, 0.046, mat('#b3261c', 'satin'), 0.003), [0, 0.118, 0])), [-0.17, 0, -0.03], [0, 0.35, 0]),
+          put(group(put(cut(tablet(0.036, 0.09, 0.012), 0.02, mat(p.pop2, 'gloss'), 0.004), [0, 0.045, 0]), put(box(0.032, 0.022, 0.018, mat(C.steel, 'metal'), 0.003), [0, 0.1, 0.01])), [-0.09, 0, 0.09], [0, 0.3, 0]),
         ),
-        SILL,
+        ASH, [0, -0.4, 0], 1.12,
       ),
-    // 不介意：窗台上放盆绿的，开着通风
-    ({ p }) => put(topiary(p, p.pop, 1.05), SILL),
-    ({ p }) => put(sign(p, 0.13, cigarette(p.ink)), [2.1, 1.5, BACK]),
-    ({ p }) => put(sign(p, 0.185, cigarette(p.ink)), [2.095, 1.5, BACK]),
+    // 不抽但不介意：给别人备着一只空烟灰缸
+    () => put(turned([[0, 0], [0.09, 0], [0.1, 0.008], [0.102, 0.04], [0.088, 0.04], [0.074, 0.014], [0, 0.012]], mat('#b7d0cd', 'gloss'), 56), ASH),
+    () => put(sign(0.115, cigarette), SMOKE_SIGN),
+    () => put(sign(0.175, cigarette), SMOKE_SIGN),
   ],
   drink: [
     ({ p }) =>
       group(
         shelfBoard(p, HIGH),
-        ...([[p.deep, p.pale, 0.34], [p.pop, p.pale, 0.31], [p.pale, p.pop, 0.36], [p.leaf, p.pop2, 0.32], [p.pop2, p.ink, 0.28]] as const).map(([c, l, h], i) => onShelf(bottle(c, l, h), -0.47 + i * 0.125, HIGH)),
-        ...[0.24, 0.35, 0.46].map((x) => onShelf(goblet(glass(p.pale, 0.6)), x, HIGH)),
+        ...([[C.wine, '#efe6d0', 0.4, 0.046, '#7a1f22'], [C.amber, '#1e1b18', 0.33, 0.052, C.black], ['#5e1420', '#f0e8d6', 0.41, 0.045, '#c79f58'], [C.clear, '#2b5f94', 0.37, 0.047, '#c3c6c8'], ['#2f5a34', '#e8d9b0', 0.34, 0.043, '#c79f58'], [C.amber, '#c8472e', 0.29, 0.042, '#c79f58']] as [string, string, number, number, string][]).map(([c, l, h, r, k], i) => onShelf(bottle(c, l, h, r, k), -0.53 + i * 0.118, HIGH)),
+        ...[0.28, 0.4, 0.52].map((x, i) => onShelf(goblet(i === 0), x, HIGH)),
       ),
-    ({ p }) => group(shelfBoard(p, HIGH), onShelf(bottle(p.pop, p.pale, 0.34), -0.4, HIGH), ...[-0.23, -0.11].map((x) => onShelf(goblet(glass(p.pale, 0.6)), x, HIGH)), onShelf(topiary(p, p.pop2, 0.92), 0.38, HIGH)),
-    ({ p }) => group(shelfBoard(p, HIGH), ...[p.pale, p.pop, p.pop2].map((c, i) => onShelf(mug(c), -0.42 + i * 0.15, HIGH, 0.4)), onShelf(topiary(p, p.pale, 0.98), 0.36, HIGH)),
-    ({ p }) => {
-      const c = mat(p.pop, 'satin');
-      return group(
-        // 茶壶和两只杯子
+    ({ p }) => group(shelfBoard(p, HIGH), onShelf(bottle(C.wine, '#efe6d0', 0.4, 0.047, '#7a1f22'), -0.36, HIGH), onShelf(goblet(true), -0.2, HIGH), onShelf(goblet(true), -0.07, HIGH), onShelf(snake(C.paper, 0.95), 0.4, HIGH)),
+    ({ p }) =>
+      group(
         shelfBoard(p, HIGH),
-        onShelf(turned([[0, 0], [0.075, 0], [0.12, 0.06], [0.105, 0.135], [0.05, 0.16], [0.03, 0.165], [0, 0.167]], c), -0.24, HIGH),
-        onShelf(ball(0.022, c), -0.24, HIGH + 0.18),
-        rope([[MID - 0.15, HIGH + 0.07, BACK + 0.13], [MID - 0.08, HIGH + 0.095, BACK + 0.13], [MID - 0.05, HIGH + 0.155, BACK + 0.13]], 0.017, c, 16),
-        put(ring(0.058, 0.013, c, Math.PI), [MID - 0.345, HIGH + 0.09, BACK + 0.13], [0, 0, Math.PI / 2]),
-        ...[0.1, 0.23].map((x) => onShelf(turned([[0, 0], [0.03, 0], [0.052, 0.062], [0.045, 0.062], [0.026, 0.01], [0, 0.01]], mat(p.pale, 'satin')), x, HIGH)),
-        onShelf(drum(0.065, 0.17, mat(p.pop2, 'satin'), 0.02), 0.44, HIGH),
-      );
-    },
+        // 不喝：汽水和果汁
+        onShelf(carton(0.1, 0.24, 0.1, '#f39a2b', C.paper), -0.44, HIGH, 0.3),
+        ...[0, 1, 2].map((i) => onShelf(can(['#c8321f', '#2f8f5b', '#c8321f'][i]), -0.27 + i * 0.085, HIGH)),
+        onShelf(snake(p.pop2, 0.95), 0.36, HIGH),
+      ),
+    ({ p }) =>
+      group(
+        shelfBoard(p, HIGH),
+        // 家里别有酒：一壶茶，墙上一块牌子
+        onShelf(teapot(p.pop2), -0.36, HIGH),
+        ...[-0.1, 0.02].map((x) => onShelf(turned([[0, 0], [0.028, 0], [0.032, 0.006], [0.047, 0.06], [0.042, 0.06], [0.026, 0.012], [0, 0.012]], mat(C.paper, 'gloss')), x, HIGH)),
+        put(sign(0.175, wineglass), [MID + 0.38, HIGH + 0.2, BACK]),
+      ),
   ],
   // 想和室友多亲近：门开多大
   social: AJAR.map((open, i) => ({ p, door: n }) => door(p, open, n, i === 3)),
   study: [
-    ({ p }) => group(onDesk(laptop(p), 0.14, -0.04), onDesk(books(p, 6), -0.34, 0.02), onDesk(deskLamp(p), 0.52, 0.12)),
-    ({ p }) => group(onDesk(laptop(p), 0.14, -0.04), onDesk(books(p, 3), -0.34, 0.02)),
-    ({ p }) => group(onDesk(books(p, 2), -0.24, 0), onDesk(mug(p.pop), 0.16, -0.04), onDesk(topiary(p, p.pop2, 0.95), 0.5, 0.06)),
+    ({ p }) => group(onDesk(laptop(p), 0.1, -0.06), onDesk(books(p, 7), -0.36, -0.02, 0.9), onDesk(deskLamp(), 0.44, 0.17, 1.2)),
+    ({ p }) => group(onDesk(laptop(p), 0.1, -0.06), onDesk(books(p, 3), -0.36, 0, 0.9)),
+    ({ p }) => group(onDesk(books(p, 2), -0.16, 0, 0.9), onDesk(mug(p.pop, 1.1), 0.12, -0.08), onDesk(snake(p.pop2, 1.1), -0.42, 0.06)),
     ({ p }) => {
-      // 不学习的桌子：电视和手柄
-      const pad = group(put(cut(tablet(0.19, 0.085, 0.042), 0.034, mat(p.pop, 'satin'), 0.014), [0, 0.034, 0], [-Math.PI / 2, 0, 0]), ...[-1, 1].map((s) => put(ball(0.014, mat(p.pale)), [s * 0.05, 0.036, 0])));
-      const tv = group(
-        put(cut(tablet(0.7, 0.46, 0.07), 0.07, mat(p.pop2, 'satin'), 0.024), [0, 0.3, -0.05]),
-        put(plane(0.58, 0.34, new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: gameArt(p), emissiveIntensity: 0.85 })), [0, 0.3, 0.0212]),
-        put(drum(0.12, 0.03, mat(p.pop2, 'satin'), 0.012), [0, 0, -0.01]),
-        put(cyl(0.03, 0.03, 0.08, mat(p.pop2, 'satin')), [0, 0.06, -0.01]),
-      );
-      return group(onDesk(tv, -0.02, 0.12), onDesk(pad, 0.3, -0.18));
+      // 不学习的桌子：游戏机
+      const pad = group(put(cut(tablet(0.2, 0.09, 0.044), 0.036, mat(p.pop, 'satin'), 0.014), [0, 0.036, 0], [-Math.PI / 2, 0, 0]), ...[-1, 1].map((s) => put(cyl(0.013, 0.013, 0.014, mat(C.black)), [s * 0.05, 0.043, 0.008])), ...[-1, 1].map((s) => put(pill(0.024, 0.05, mat(p.pop, 'satin')), [s * 0.085, 0.02, 0.035], [1.2, 0, 0])));
+      const tv = group(put(box(0.74, 0.43, 0.028, mat('#141414', 'satin'), 0.008), [0, 0.32, 0]), put(screen(0.715, 0.402, game()), [0, 0.32, 0.0146]), put(box(0.05, 0.1, 0.02, mat('#141414', 'satin'), 0.004), [0, 0.06, -0.01]), put(box(0.28, 0.012, 0.16, mat('#141414', 'satin'), 0.005), [0, 0.006, 0]));
+      return group(onDesk(tv, -0.04, 0.02, 0.8), onDesk(pad, 0.36, -0.1, 0.9));
     },
   ],
 };
-/** 窗台右头、床脚前的空地 */
-const SILL: P3 = [BED + 0.4, WINDOW[2], BACK + 0.12];
-const NEST: P3 = [-1.12, 0, 1.14];
+/** 书桌靠我们这头的角上 */
+const ASH: P3 = [DESK - 0.02, DESKTOP, 0.6];
 
-const gameArt = (p: Paint) =>
-  drawn(256, 150, (c) => {
-    c.fillStyle = p.ink;
-    c.fillRect(0, 0, 256, 150);
-    c.fillStyle = p.pale;
-    c.beginPath();
-    c.arc(196, 44, 20, 0, 7);
-    c.fill();
-    c.fillStyle = p.leaf;
-    c.fillRect(0, 118, 256, 32);
-    c.fillStyle = p.pop2;
-    for (const x of [96, 120, 144]) c.fillRect(x, 66, 20, 20);
-    c.fillStyle = p.pop;
-    c.fillRect(58, 94, 18, 24);
+const helpYourself = () =>
+  drawn(560, 288, (c) => {
+    c.fillStyle = C.paper;
+    c.fillRect(0, 0, 560, 288);
+    c.fillStyle = C.black;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '700 124px "Door Face", sans-serif';
+    c.fillText('HELP', 280, 88);
+    c.fillText('YOURSELF', 280, 210, 500);
   });

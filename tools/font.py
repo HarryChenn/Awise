@@ -1,6 +1,6 @@
 """切字体，产物都不手改：
   src/fonts/sc.css、sc-ui.woff2  界面文案用到的汉字，单独一份小字体；别的字（名字、地点）按需取原来那一百块
-  src/fonts/face.woff2           门牌和闹钟上的 Archivo，只有数字、冒号和 A–F
+  src/fonts/face.woff2           门牌、闹钟、海报和便条上的 Archivo，只有数字、冒号和大写字母
 原来的思源黑体按字频切成一百块，界面几百个字散在二十来块里，首屏要多下半兆。
 用法：pip install fonttools brotli；python3 tools/font.py
 文案添了新字就重跑一次，tests/font.test.ts 会提醒。和 PoCow 的同名脚本是一套。"""
@@ -75,7 +75,7 @@ for n, r in faces:
 sheet += FACE % ('./sc-ui.woff2', span(cmap))
 open(OUT + 'sc.css', 'w', encoding='utf8').write(sheet)
 
-# 门牌和闹钟：定死字宽字重
+# 印在物件上的字：定死字宽字重
 f = TTFont('node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2')
-f = instantiateVariableFont(f, {'wdth': 88, 'wght': 700}); subset(f, [ord(c) for c in '0123456789:ABCDEF'])
+f = instantiateVariableFont(f, {'wdth': 88, 'wght': 700}); subset(f, [ord(c) for c in '0123456789: ABCDEFGHIJKLMNOPQRSTUVWXYZ'])
 f.flavor = 'woff2'; f.save(OUT + 'face.woff2'); print('门牌', os.path.getsize(OUT + 'face.woff2'), 'B')
