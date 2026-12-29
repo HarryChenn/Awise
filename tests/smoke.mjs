@@ -168,7 +168,18 @@ const look = async (size, tag, locale) => {
     if (/^(set|edit)/.test(at)) {
       const under = await page.evaluate(() => document.querySelector('.move .go').getBoundingClientRect().bottom - innerHeight);
       assert.ok(under <= 0, `${tag} ${at} 的按钮在屏幕下面 ${under}px，要滚才看得到`);
+      const cut = await page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect();
+        const clipped = [...document.querySelectorAll('.picks p, .picks p *, .choices span')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline');
+        const covered = [...document.querySelectorAll('.picks li')].filter((li) => {
+          const [text, side] = [li.querySelector('p'), li.querySelector('.seg, .tag')].map(box);
+          return text.right > side.left + 1 && text.bottom > side.top + 1;
+        });
+        return [...clipped, ...covered].map((e) => e.textContent);
+      });
+      assert.deepEqual(cut, [], `${tag} ${at} 有字看不全`);
     }
+    if (at === 'with/smp02') assert.equal(await page.title(), 'You and Leo · Awise');
     await page.screenshot({ path: `${OUT}/${tag}-${at.replace(/\W/g, '-') || 'home'}.png` });
   }
   await page.close();
