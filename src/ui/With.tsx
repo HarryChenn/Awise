@@ -8,10 +8,12 @@ import { Lang, T, useI18n } from '../i18n';
 import type { Key } from '../i18n/dict';
 import { dateText, factText, listText } from '../i18n/format';
 import { pinOf, project } from '../room/frame';
+import { useCover } from '../room/snap';
 import { go } from '../route';
 import { agree, claim, Deal, DEALS, removePerson, setNext, useStore } from '../store';
 import { ByHand, IconBtn, Nav, Peek, Room, Tags, useShare } from './bits';
 import { resumeStep } from './Home';
+import { useWarm } from './LiveRoom';
 
 /** 房间里最多标几处 */
 const PINS = 5;
@@ -36,6 +38,8 @@ function Visit({ them }: { them: Profile }) {
   const { t, lang } = useI18n();
   const { me } = useStore();
   const list = facts(me, them);
+  // 先画完对方的，再备自己的
+  useWarm(me, !!useCover(them));
   return (
     <main className="page">
       <Nav />

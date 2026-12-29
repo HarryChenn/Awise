@@ -72,7 +72,12 @@ export const daysToDate = (days: number) => new Date(EPOCH + days * DAY).toISOSt
 
 /** 门牌号：由 id 算出来，同一个人永远是同一间 */
 export function doorNumber(id: string): string {
+  // 预先画的空房间谁都能用，门牌空着
+  if (id.startsWith('-')) return '';
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return `${(h % 9) + 1}${'ABCDEF'[(h >>> 4) % 6]}`;
 }
+
+/** 地毯、床搭、墙上的照片有四种，也由 id 定。不是答案，只是免得家家一样 */
+export const kindOf = (id: string) => [...id].reduce((s, c) => s + c.charCodeAt(0), 0) % 4;

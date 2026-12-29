@@ -82,6 +82,7 @@ src/room/      3D 房间（three.js）
   furnish.ts   每个答案对应的那样东西
   stuff.ts     木头、布、墙面、猫毛，都在着色器里现算
   Flat.tsx     同一间房的平面版：3D 没下下来、浏览器画不了的时候用
+  own.ts       自己的房间：一台舞台一直留着，换页时搬过去
   load.ts      下载 3D 部分，没成会再试
   stage.ts     灯光、镜头、软影子
   snap.ts      把别人发来的房间画成封面

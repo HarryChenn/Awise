@@ -202,6 +202,47 @@ const back = async () => {
   await page.close();
 };
 
+/** 从首页点「布置我的房间」：第一眼就是画好的样子，等 3D 接上来也看不出换过。点得快、点得慢都一样 */
+const enter = async (stay) => {
+  const page = await open({ width: 390, height: 844 });
+  await page.goto(base);
+  await page.waitForTimeout(stay);
+  await page.getByRole('link', { name: '布置我的房间' }).click();
+  await page.locator('.live').waitFor();
+  await page.waitForFunction(() => document.querySelector('.live[data-ready=true]') || [...document.querySelectorAll('.live img')].some((i) => i.complete && i.naturalWidth));
+  const soon = (await page.locator('.live[data-ready=true]').count()) > 0;
+  const box = await page.locator('.live').boundingBox();
+  const first = await page.screenshot({ clip: box });
+  await page.waitForSelector('.live[data-ready=true]');
+  await page.waitForTimeout(700); // 淡过去要 0.4 秒
+  const last = await page.screenshot({ clip: box, path: `${OUT}/enter-${stay}.png` });
+  // 每个点差多少，取平均。量过：平面版和 3D 差 20，照片和 3D 差 3，没有显卡的机器影子磨得粗，差 5 上下
+  const far = await page.evaluate(
+    async (shots) => {
+      const [a, b] = await Promise.all(
+        shots.map(async (s) => {
+          const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
+          const c = new OffscreenCanvas(img.width, img.height).getContext('2d');
+          c.drawImage(img, 0, 0);
+          return c.getImageData(0, 0, img.width, img.height).data;
+        }),
+      );
+      return a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / (a.length * 0.75);
+    },
+    [first, last].map((s) => s.toString('base64')),
+  );
+  say(`停 ${stay} 毫秒点进去，${soon ? '3D 已经备好' : '先看照片'}，第一眼和最后差 ${far.toFixed(1)}`);
+  assert.ok(far < 10, '点进去先看到的不是画好的房间');
+
+  // 画布还是那一块：换一页不重画
+  await page.evaluate(() => (window.mine = document.querySelector('.live canvas')));
+  await page.goto(`${base}#/`);
+  await page.getByRole('link', { name: '布置我的房间' }).click();
+  await page.waitForSelector('.live[data-ready=true]', { timeout: 1000 });
+  assert.ok(await page.evaluate(() => document.querySelector('.live canvas') === window.mine));
+  await page.close();
+};
+
 /** 头一次打开以后就断网：首页、布置、示例都要还在 */
 const offline = async () => {
   const page = await open({ width: 390, height: 844 });
@@ -316,23 +357,27 @@ try {
     平面: flat,
     重下: again,
     影子: shadow,
+    进门: () => Promise.all([enter(100), enter(9000)]),
     电脑: () => look({ width: 1280, height: 800 }, 'desk', 'en-US'),
     手机: () => look({ width: 360, height: 640 }, 'phone', 'en-US'),
   };
   const only = process.argv.slice(2);
   let bad = 0;
+  const todo = Object.entries(lines).filter(([name]) => !only.length || only.includes(name));
+  // 同时最多三条：没有显卡时画面是处理器画的，全挤在一起谁都等到超时
   await Promise.all(
-    Object.entries(lines)
-      .filter(([name]) => !only.length || only.includes(name))
-      .map(([name, run]) =>
-        run().then(
+    Array.from({ length: 3 }, async () => {
+      for (let next; (next = todo.shift()); ) {
+        const [name, run] = next;
+        await run().then(
           () => say(`${name}：通过`),
           (e) => {
             bad++;
             say(`${name}：没过\n${e.stack}`);
           },
-        ),
-      ),
+        );
+      }
+    }),
   );
   assert.equal(bad, 0);
   assert.deepEqual(errors, []);

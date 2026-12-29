@@ -2,7 +2,7 @@ import { createElement, CSSProperties, Fragment, ReactNode, useId } from 'react'
 import { HABITS, lineCount } from '../engine/habits';
 import { doorNumber } from '../engine/profile';
 import { AJAR, ALARMS, BED, BOARD, CLEAR, COUNTER, CURTAINS, D, DESK, DESKTOP, DOOR, DOORWAY, EYE, H, HIGH, HOURS, LAMP, LOW, MID, NEST, NIGHT, PET_SIGN, project, SEATS, SMOKE_SIGN, TABLE, TUNES, W, WINDOW } from './frame';
-import { COATS, Paint, PAINTS, PLAIN as K, RED, SKY } from './paints';
+import { COATS, inkOn, Paint, PAINTS, PLAIN as K, RED, SKY } from './paints';
 import type { Look } from './stage';
 
 /**
@@ -386,7 +386,7 @@ function draw(look: Look, mask: string): ReactNode {
     ),
     pick(
       music,
-      () => at([mx + 0.05, 0, mz - 0.08], rect(0, 0, 65, 88, p.wood), rect(0, 3, 59, 82, p.pop2), words(0, 45, 27, K.black, 'SHH'), words(0, 22, 6.8, K.black, 'QUIET PLEASE', 48)),
+      () => at([mx + 0.05, 0, mz - 0.08], rect(0, 0, 65, 88, p.wood), rect(0, 3, 59, 82, p.pop2), words(0, 45, 27, inkOn(p.pop2), 'SHH'), words(0, 22, 6.8, inkOn(p.pop2), 'QUIET PLEASE', 48)),
       () => all(...[-0.13, 0.13].map((x) => at([mx + x, 0, mz], rect(0, 0, 3, 42, p.wood))), drum([mx, 0.42, mz], 0.2, 0.03, p.wood), at([mx, 0.45, mz], rect(0, 0, 20, 2, p.wood, 1), rect(0, 2, 2.6, 34, p.wood), line('M-17 -20v-4a17 17 0 0 1 34 0v4', p.pop, 3.2), ...[-1, 1].map((s) => all(rect(s * 13.5, 9, 6, 17, K.black, 3), rect(s * 17.5, 8, 6, 19, p.pop, 3))))),
       () =>
         all(
@@ -420,10 +420,11 @@ const ringOn = ([x, y, z]: P3, r: number, c: string, w: number) => {
   return <ellipse cx={n1(a)} cy={n1((f + k) / 2)} rx={n1(r * 100 * near(z))} ry={n1((f - k) / 2)} fill="none" stroke={c} strokeWidth={w} />;
 };
 
-export function Flat({ look, style }: { look: Look; style?: CSSProperties }) {
+/** soft：先虚着，等照片 */
+export function Flat({ look, style, soft }: { look: Look; style?: CSSProperties; soft?: boolean }) {
   const mask = useId();
   return (
-    <svg className="flat" viewBox="0 0 460 340" style={style} aria-hidden="true">
+    <svg className="flat" data-soft={soft} viewBox="0 0 460 340" style={style} aria-hidden="true">
       {draw(look, mask)}
     </svg>
   );

@@ -7,6 +7,7 @@ import { go, PICK } from '../route';
 import { addPerson, useStore } from '../store';
 import { Front, IconBtn } from './bits';
 import { Logo, Mark } from './icons';
+import { useWarm } from './LiveRoom';
 
 /** 布置到哪一步了：没写名字从头来，否则接着第一道没答的 */
 export const resumeStep = (name: string, answers: number[]) => {
@@ -20,6 +21,7 @@ export function Home({ bad = false }: { bad?: boolean }) {
   const { me } = useStore();
   const done = isDone(me);
   const step = resumeStep(me.name, me.answers);
+  useWarm(me);
 
   return (
     <Front>

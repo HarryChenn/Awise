@@ -4,6 +4,7 @@
 <script type="module">
   import '/src/fonts/face.css';
   import { Stage, fontReady } from '/src/room/stage.ts';
+  import { blank, kindOf } from '/src/engine/profile.ts';
   import { samples } from '/src/engine/samples.ts';
   await fontReady();
   window.snap = async (look, w, h, n) => {
@@ -16,6 +17,6 @@
       f.readAsDataURL(blob);
     });
   };
-  window.samples = samples;
+  Object.assign(window, { samples, blank, kindOf });
   window.ready = true;
 </script>

@@ -458,7 +458,7 @@ strong, b {
   box-shadow: 0 0 0 1px #0000001f;
 }
 
-.room > img, .room > canvas {
+.room > img {
   display: block;
   width: 100%;
   height: 100%;
@@ -472,6 +472,13 @@ strong, b {
   width: 100%;
   height: 100%;
   filter: saturate(1.12);
+  transition: filter 0.4s;
+}
+
+/* 等照片的时候虚着。糊出去的边切掉 */
+.flat[data-soft='true'] {
+  filter: saturate(1.12) blur(clamp(4px, 1vw, 9px));
+  clip-path: inset(0);
 }
 
 .room > .flat {
@@ -479,18 +486,40 @@ strong, b {
   inset: 0;
 }
 
-.room > .flat ~ img, .room > .flat ~ canvas {
+.room:not(.live) > .flat ~ img {
   position: relative;
 }
 
-.live > canvas {
-  opacity: 0;
+.live > img, .live > .screen {
+  position: absolute;
+  inset: 0;
+}
+
+/* 照片和 3D 是同一个样子，换过去看不出来 */
+.live > img {
   animation: none;
+}
+
+.live > .screen {
+  opacity: 0;
   transition: opacity 0.4s ease-out;
 }
 
-.live[data-ready='true'] > canvas {
+.live[data-ready='true'] > .screen {
   opacity: 1;
+}
+
+.screen canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.plate {
+  position: absolute;
+  color: #f3ead9;
+  font: 700 1rem/1 'Door Face', sans-serif;
+  transform: translate(-50%, -50%);
 }
 
 @keyframes fade {
