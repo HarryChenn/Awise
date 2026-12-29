@@ -30,6 +30,20 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+  # 一上线就让主页（HarryChenn/HarryChenn 的 README）换上新截图。PROFILE_TOKEN 是只能运行主页仓库 Actions 的令牌，
+  # 存在 Settings → Secrets → Actions；没有就跳过，过期了会报红
+  profile:
+    name: 主页截图
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::warning::还没有设置 PROFILE_TOKEN，主页截图不会马上更新"; exit 0; fi
+          gh api -X POST repos/HarryChenn/HarryChenn/actions/workflows/previews.yml/dispatches -f ref=main
   # 发布后像普通访客一样把线上网站看一遍：首页、示例、比较、合住、以前发出去的旧链接。不对就报红
   look:
     needs: deploy
