@@ -1,12 +1,13 @@
 import { AnchorHTMLAttributes, ButtonHTMLAttributes, CSSProperties, Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { BedDouble, LayoutGrid } from 'lucide-react';
 import { decode, encode, linkOf } from '../engine/link';
-import type { Habit } from '../engine/habits';
+import { Habit, HABITS } from '../engine/habits';
 import { isDone, Profile } from '../engine/profile';
 import { isSample, samples } from '../engine/samples';
 import { LangSwitch, useI18n } from '../i18n';
+import type { Key } from '../i18n/dict';
 import { Flat } from '../room/Flat';
-import { project, spotOf, ZOOM } from '../room/frame';
+import { ASPECT, pinOf, project, spotOf, ZOOM } from '../room/frame';
 import { PAINTS } from '../room/paints';
 import { useCover } from '../room/snap';
 import type { Look } from '../room/stage';
@@ -67,6 +68,42 @@ export function Room({ look, children }: { look: Look; children?: ReactNode }) {
       {(!isSample(look.id) || bad === url) && <Flat look={look} />}
       {url && bad !== url && <img src={url} alt="" draggable={false} onError={() => setBad(url)} />}
       {children}
+    </div>
+  );
+}
+
+/**
+ * 点（或者指着）房间里的一样东西，写出它说的是哪件事、怎么答的。东西挨得近，所以认离手指最近的那样，不各做一个按钮。
+ * 页面下面有同样内容的单子，所以键盘和读屏不进来。pinned 是已经标了号码的，不再加圆点。
+ */
+export function Tags({ look, pinned = [] }: { look: Look; pinned?: Habit[] }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(-1);
+  const spots = HABITS.map((h, i) => project((pinned.includes(h) ? pinOf : spotOf)(h, look.answers[i])));
+  const near = (e: { clientX: number; clientY: number; currentTarget: Element }) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const far = spots.map(({ left, top }) => Math.hypot(((e.clientX - box.left) / box.width) * 100 - left, (((e.clientY - box.top) / box.height) * 100 - top) / ASPECT));
+    const best = far.indexOf(Math.min(...far));
+    return far[best] < 12 ? best : -1;
+  };
+  const at = spots[open];
+  return (
+    <div
+      className="tags"
+      aria-hidden="true"
+      onPointerMove={(e) => e.pointerType === 'mouse' && setOpen(near(e))}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(-1)}
+      onClick={(e) => {
+        const i = near(e);
+        setOpen((o) => (o === i && !matchMedia('(hover: hover)').matches ? -1 : i));
+      }}
+    >
+      {spots.map(({ left, top }, i) => !pinned.includes(HABITS[i]) && <i key={i} data-on={i === open} style={{ left: `${left}%`, top: `${top}%` }} />)}
+      {at && (
+        <p data-up={at.top > 30} style={{ left: `${at.left}%`, top: `${at.top}%`, '--in': `${-at.left}%` } as CSSProperties}>
+          {t(`h.${HABITS[open]}`)} <b>{t(`q.${HABITS[open]}.${look.answers[open]}` as Key)}</b>
+        </p>
+      )}
     </div>
   );
 }

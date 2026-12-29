@@ -3,9 +3,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Habit, HABITS, lineCount } from '../engine/habits';
 import { doorNumber } from '../engine/profile';
 import { BOARD, D, EYE, H, LAMP, PLACE, W, WINDOW } from './frame';
-import { basics, board, FURNISH, pendant, shell } from './furnish';
-import { drawn, drop, rng } from './kit';
+import { FURNISH } from './furnish';
+import { basics, board, pendant, shell } from './house';
+import { drawn, drop } from './kit';
 import { PAINTS, SKY } from './paints';
+import { rng } from './seed';
 
 /** 画一间房只需要这几样 */
 export interface Look {
@@ -22,40 +24,41 @@ interface Mood {
   sun: string; sunPower: number; sunAt: [number, number, number];
   /** 窗口透进来的天光 */
   sky: string; skyPower: number;
-  /** 从敞开的这一面补进来的柔光 */
+  /** 屋里四面八方来的光：主要是敞开的这一面，再加上墙、天花板、地板弹回来的 */
   fill: string; fillPower: number;
-  /** 从左前方斜着打进来的主光，给布景切出一道影子 */
+  /** 从左前方斜着打进来的主光，给东西切出一道影子 */
   key: string; keyPower: number;
-  bounce: number; env: number;
+  /** 只给反光用 */
+  env: number;
   lamp: number;
   /** 窗外那几样在 paints.ts 的 SKY */
-  air: string; disc: string; high: number; lights: number;
+  air: string; glow: string; disc: string; high: number; lights: number;
 }
 
 const DAY: Mood = {
-  sun: '#ffe2b0', sunPower: 11, sunAt: [-3.9, 7, -4.2], sky: '#eaf2ff', skyPower: 16,
-  fill: '#fffaf2', fillPower: 1.45, key: '#fff0d8', keyPower: 1.7, bounce: 1.25, env: 0.3, lamp: 0,
+  sun: '#ffe2b4', sunPower: 24, sunAt: [-3.4, 5.6, -5.4], sky: '#e6f0ff', skyPower: 26,
+  fill: '#fdf7f0', fillPower: 5.6, key: '#fff1dc', keyPower: 2.6, env: 0.32, lamp: 0,
   ...SKY[1],
 };
 const MOODS: Mood[] = [
-  { ...DAY, sun: '#ffd596', sunAt: [-4.9, 5.7, -4.7], ...SKY[0] },
+  { ...DAY, sun: '#ffd79c', sunAt: [-4.9, 5.7, -4.7], ...SKY[0] },
   DAY,
   {
-    ...DAY, sun: '#ff9a50', sunPower: 11, sunAt: [-5.8, 4.6, -4.3], sky: '#ffd8ba', skyPower: 12, fill: '#ffeadb', fillPower: 1.3,
-    key: '#ffc391', keyPower: 1.9, bounce: 0.95, env: 0.2, lamp: 2, ...SKY[2],
+    ...DAY, sun: '#ff9a50', sunPower: 11, sunAt: [-5.8, 4.6, -4.3], sky: '#ffcfae', skyPower: 10, fill: '#ffeddd', fillPower: 5.8,
+    key: '#ffcfa4', keyPower: 1.9, env: 0.26, lamp: 2.4, ...SKY[2],
   },
   {
-    ...DAY, sun: '#a9bcf0', sunPower: 3, sky: '#8ea6e6', skyPower: 7, fill: '#d9dcf2', fillPower: 0.6,
-    key: '#b9c4f0', keyPower: 0.45, bounce: 0.5, env: 0.1, lamp: 5.2, ...SKY[3],
+    ...DAY, sun: '#a9bcf0', sunPower: 2.4, sky: '#8ea6e6', skyPower: 5, fill: '#ffe9d0', fillPower: 3.1,
+    key: '#ffe0bd', keyPower: 0.8, env: 0.18, lamp: 7, ...SKY[3],
   },
   {
-    ...DAY, sun: '#a9bcf0', sunPower: 3, sky: '#6a80cc', skyPower: 5, fill: '#c6cdf0', fillPower: 0.5,
-    key: '#a4b2ea', keyPower: 0.35, bounce: 0.42, env: 0.1, lamp: 5.6, ...SKY[4],
+    ...DAY, sun: '#a9bcf0', sunPower: 2, sky: '#6a80cc', skyPower: 3.5, fill: '#ffe2c4', fillPower: 2.5,
+    key: '#ffd9b2', keyPower: 0.6, env: 0.16, lamp: 7.4, ...SKY[4],
   },
 ];
 
-const HEX = ['sun', 'sky', 'fill', 'key', 'air', 'disc'] as const;
-const NUM = ['sunPower', 'skyPower', 'fillPower', 'keyPower', 'bounce', 'env', 'lamp', 'high', 'lights'] as const;
+const HEX = ['sun', 'sky', 'fill', 'key', 'air', 'glow', 'disc'] as const;
+const NUM = ['sunPower', 'skyPower', 'fillPower', 'keyPower', 'env', 'lamp', 'high', 'lights'] as const;
 type Live = Record<(typeof HEX)[number], THREE.Color> & Record<(typeof NUM)[number], number> & { sunAt: THREE.Vector3 };
 
 const live = (m: Mood): Live =>
@@ -73,30 +76,25 @@ function blend(out: Live, a: Live, b: Live, t: number) {
 
 /* ---------- 窗外 ---------- */
 
-/** 剪纸一样的几栋楼。红 = 楼的轮廓，绿 = 亮着的窗，蓝 = 星星 */
+/** 远处的几栋楼。故意画得很小，放大了边是糊的，像在窗玻璃外面。红 = 楼，绿 = 亮着的窗，蓝 = 楼有多近 */
 const townArt = () =>
   drawn(
-    1024,
-    1024,
+    192,
+    192,
     (c) => {
       const r = rng(11);
       c.fillStyle = '#000';
-      c.fillRect(0, 0, 1024, 1024);
-      c.fillStyle = '#00f';
-      for (let i = 0; i < 26; i++) {
-        c.beginPath();
-        c.arc(r() * 1024, r() * 560, 4, 0, 7);
-        c.fill();
-      }
-      for (const [x, w, h, round] of [[40, 170, 330, 1], [230, 130, 210, 0], [380, 190, 400, 0], [590, 150, 260, 1], [760, 210, 350, 0]]) {
-        c.fillStyle = '#f00';
-        c.beginPath();
-        if (round) c.arc(x + w / 2, 1024 - h, w / 2, Math.PI, 0);
-        c.rect(x, 1024 - h, w, h);
-        c.fill();
-        c.fillStyle = '#ff0';
-        for (let y = 1024 - h + 34; y < 1000; y += 62) for (let k = x + 26; k < x + w - 30; k += 46) if (r() < 0.45) c.fillRect(k, y, 20, 32);
-      }
+      c.fillRect(0, 0, 192, 192);
+      for (const near of [0, 1])
+        for (let x = -6; x < 192; ) {
+          const w = 15 + r() * 19;
+          const h = (near ? 26 : 46) + r() * (near ? 34 : 46);
+          c.fillStyle = near ? '#f0f' : '#f00';
+          c.fillRect(x, 192 - h, w, h);
+          c.fillStyle = near ? '#fff' : '#ff0';
+          for (let y = 192 - h + 5; y < 188; y += 6) for (let k = x + 3; k < x + w - 3; k += 5) if (r() < 0.34) c.fillRect(k, y, 2, 3);
+          x += w + (near ? r() * 9 : 0);
+        }
     },
     false,
   );
@@ -104,14 +102,16 @@ const townArt = () =>
 const outside = () =>
   new THREE.ShaderMaterial({
     uniforms: {
-      map: { value: townArt() }, air: { value: new THREE.Color() }, disc: { value: new THREE.Color() }, town: { value: new THREE.Color() },
+      map: { value: townArt() }, air: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, disc: { value: new THREE.Color() },
       high: { value: 0.6 }, lights: { value: 0 },
     },
     vertexShader: 'varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 p;uniform sampler2D map;uniform vec3 air,disc,town;uniform float high,lights;
+    fragmentShader: `varying vec2 p;uniform sampler2D map;uniform vec3 air,glow,disc;uniform float high,lights;
       void main(){vec3 m=texture2D(map,p).rgb;float d=distance(p,vec2(.6,high));
-      vec3 c=mix(air,disc,max(1.-smoothstep(.125,.128,d),m.b*step(.9,lights)*step(.16,d)));
-      c=mix(c,town,m.r);gl_FragColor=vec4(mix(c,vec3(1.,.84,.5),m.g*lights),1.);}`,
+      vec3 c=mix(glow,air,smoothstep(.22,.95,p.y));
+      c=mix(c,disc*1.3,(1.-smoothstep(.05,.056,d)))+disc*.3*exp(-d*9.);
+      vec3 far=mix(air*.42,glow,.42),close=mix(air*.2,glow,.12);
+      c=mix(c,mix(far,close,m.b),m.r);gl_FragColor=vec4(c+vec3(1.5,1.05,.55)*m.g*lights,1.);}`,
   });
 
 /* ---------- 累积：灯每一帧挪一点，几十帧平均下来，影子就是软的 ----------
@@ -120,7 +120,7 @@ const outside = () =>
  *   刚打开：磨匀了才算好（onReady），这之前页面上是平面版；
  *   换了答案：变了以后的一帧 × （屏幕上那张 ÷ 变之前的一帧）。没变的地方正好约掉，影子还是原来那么软；
  *   影子有多深跟墙是什么颜色无关，所以换墙漆也不会闪；
- *   停下来：重新磨，一边磨一边从上面那张慢慢换过去。
+ *   停下来：重新磨，磨匀了再从上面那张淡过去。没磨匀的颜色会晃，一帧都不拿出来。
  */
 
 const SCREEN = 'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -136,6 +136,37 @@ function halton(i: number, base: number) {
   return r;
 }
 
+const WHITE = new THREE.Color('#fff');
+const OPEN = new THREE.Color(1.5, 1.5, 1.5);
+/** 球面上均匀的一个方向 */
+const sphere = (u: number, v: number) => {
+  const z = 1 - 2 * u;
+  const r = Math.sqrt(1 - z * z);
+  return new THREE.Vector3(Math.cos(v * Math.PI * 2) * r, Math.sin(v * Math.PI * 2) * r, z);
+};
+/** 一束光照在朝着上下左右前后的六个面上各有多亮。面朝 ±x 的是 (|x| ± x) / 2，所以记两样：绝对值的一半、本身的一半 */
+const gather = (c: Float64Array, way: THREE.Vector3, tone: THREE.Color, power: number) => {
+  [way.x, way.y, way.z].forEach((w, k) =>
+    [tone.r, tone.g, tone.b].forEach((t, n) => {
+      c[k * 3 + n] += (Math.abs(w) / 2) * t * power;
+      c[9 + k * 3 + n] += (w / 2) * t * power;
+    }),
+  );
+};
+/** 上面那六个面的亮度，换成 three 的球谐系数。几个常数是它着色器里 shGetIrradianceAt 的 */
+const spread = (c: Float64Array, to: THREE.Vector3[]) => {
+  for (let n = 0; n < 3; n++) {
+    const [x, y, z] = [c[n], c[3 + n], c[6 + n]];
+    const high = (z - (x + y) / 2) / 0.743125;
+    to[0].setComponent(n, ((x + y) / 2 + 0.247708 * high) / 0.886227);
+    to[1].setComponent(n, c[12 + n] / 1.023328);
+    to[2].setComponent(n, c[15 + n] / 1.023328);
+    to[3].setComponent(n, c[9 + n] / 1.023328);
+    to[6].setComponent(n, high);
+    to[8].setComponent(n, (x - y) / 2 / 0.429043);
+  }
+};
+
 interface Slot {
   answer: number;
   root: THREE.Group;
@@ -146,6 +177,7 @@ interface Slot {
 
 const POP_MS = 460;
 const MOOD_MS = 900;
+const FADE_MS = 350;
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const spring = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 
@@ -160,10 +192,12 @@ export class Stage {
   private fill = new THREE.DirectionalLight();
   private key = new THREE.DirectionalLight();
   private sky = new THREE.SpotLight('#fff', 1, 0, 1.25, 1, 2);
-  private bounce = new THREE.HemisphereLight('#fff', '#c79a68');
+  /** 墙和地板弹回来的颜色 */
+  private tint = { wall: new THREE.Color(), floor: new THREE.Color() };
+  /** 每一帧的补光只从一个方向来。它补上「转满一圈该有的」减去「这一帧的」，没被挡住的墙每一帧都一样亮，只有影子在变匀 */
+  private rest = new THREE.LightProbe();
   private lamp = new THREE.PointLight('#fff', 0, 0, 1);
   private view = outside();
-  private town = new THREE.Color();
   private slots = new Map<Habit | 'board', Slot>();
   private swing = { from: 0, to: 0, start: -1 };
   private look: Look | null = null;
@@ -217,6 +251,8 @@ export class Stage {
     depthTest: false,
   });
   private count = 0;
+  /** 磨匀的那一刻，从这时起淡过去 */
+  private done = 0;
   /** 屏幕上现在有几成是重新磨的那张 */
   private fresh = 0;
   /** 上一帧的时刻 */
@@ -257,8 +293,8 @@ export class Stage {
       l.target.position.set(0, H * 0.42, -0.2);
       this.scene.add(l, l.target);
     };
-    ortho(this.sun, 3.9);
-    ortho(this.fill, 3.5);
+    ortho(this.sun, 4.4);
+    ortho(this.fill, 3.3);
     ortho(this.key, 3.5);
     this.sky.castShadow = true;
     this.sky.shadow.mapSize.set(512, 512);
@@ -268,10 +304,10 @@ export class Stage {
     this.lamp.shadow.mapSize.set(512, 512);
     this.lamp.shadow.normalBias = 0.03;
     this.lamp.shadow.camera.near = 0.3;
-    this.scene.add(this.sky, this.sky.target, this.lamp, this.bounce);
+    this.scene.add(this.sky, this.sky.target, this.lamp, this.rest);
 
-    const town = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), this.view);
-    town.position.set((WINDOW[0] + WINDOW[1]) / 2 - 0.12, 2.02, -D / 2 - 1.0);
+    const town = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), this.view);
+    town.position.set((WINDOW[0] + WINDOW[1]) / 2 - 0.12, 1.92, -D / 2 - 1.0);
     this.scene.add(town, this.house);
   }
 
@@ -306,11 +342,9 @@ export class Stage {
     const first = !this.look;
     const move = animate && !first;
     const p = PAINTS[look.paint];
-    this.bounce.color.set(p.wall).lerp(new THREE.Color('#fff'), 0.5);
-    this.bounce.groundColor.set(p.wall).lerp(new THREE.Color('#fff'), 0.45).multiplyScalar(1.45);
-    // 灯光往墙的浅色上靠，不然暖灯照蓝墙是灰的
-    this.lamp.color.set('#ffd7a3').lerp(new THREE.Color(p.soft), 0.5);
-    this.town.set(p.deep);
+    this.tint.wall.set(p.wall).lerp(new THREE.Color('#fff'), 0.35);
+    this.tint.floor.set(p.floor);
+    this.lamp.color.set('#ffd2a0');
 
     const number = doorNumber(look.id);
     const seed = [...look.id].reduce((s, c) => s + c.charCodeAt(0), 0);
@@ -318,10 +352,14 @@ export class Stage {
     const other = this.look?.id !== look.id || this.look.paint !== look.paint;
     if (other) {
       this.shade.dispose();
-      this.shade = new THREE.MeshStandardMaterial({ color: p.pale, emissive: '#ffdca8', roughness: 0.6 });
+      this.shade = new THREE.MeshStandardMaterial({ color: '#f6f0e4', emissive: '#ffd9a0', roughness: 0.9 });
       this.scene.remove(this.house);
       drop(this.house);
-      this.house = new THREE.Group().add(shell(p), basics(p, seed), pendant(p, this.shade));
+      this.house = new THREE.Group().add(shell(p), basics(p, seed), pendant(this.shade));
+      // 四面八方来的光不被墙挡：墙自己就是光从那儿弹回来的地方。只有家具挡得住，东西底下、缝里才暗
+      this.house.traverse((o) => {
+        if (o.userData.wall) o.onBeforeShadow = (_gl, self, _cam, eye) => void (eye === this.fill.shadow.camera && self.modelViewMatrix.makeScale(0, 0, 0));
+      });
       this.scene.add(this.house);
     }
     const red = lineCount(look);
@@ -406,10 +444,16 @@ export class Stage {
     return moving;
   }
 
+  /** 屋里从 way 那边来的光是什么颜色：敞开的这面最亮，天花板其次，两边带墙的颜色，底下带地板的颜色 */
+  private around(way: THREE.Vector3, to: THREE.Color) {
+    to.copy(this.tint.wall).multiplyScalar(0.62).lerp(WHITE, Math.max(0, way.y) * 0.6);
+    return to.lerp(this.tint.floor, Math.max(0, -way.y) * 0.8).lerp(OPEN, Math.min(1, Math.max(0, way.z) * 1.5));
+  }
+
   private light(i: number) {
     const m = this.now;
     // 第 0 帧是动的时候用的：影子淡一点、边糊一点。几个数是量出来的，这样跟磨匀了的差得最少
-    for (const [l, dark, blur] of [[this.sun, 1, 3], [this.fill, 0.6, 6], [this.key, 0.8, 6], [this.sky, 0.8, 6], [this.lamp, 0.9, 5]] as const) {
+    for (const [l, dark, blur] of [[this.sun, 1, 3], [this.fill, 0.6, 6], [this.key, 0.8, 6], [this.sky, 0.9, 6], [this.lamp, 0.9, 5]] as const) {
       l.shadow.intensity = i ? 1 : dark;
       l.shadow.radius = i ? 1 : blur;
     }
@@ -423,13 +467,19 @@ export class Stage {
     this.sun.intensity = m.sunPower;
     this.sun.position.copy(m.sunAt).add(new THREE.Vector3(u - 0.5, v - 0.5, 0).multiplyScalar(0.22));
 
-    // 敞口外的半个天空，按余弦取方向
-    const r = Math.sqrt(u) * 0.94;
-    const a = i ? v * Math.PI * 2 : 1.9;
-    const z = Math.sqrt(1 - r * r);
-    this.fill.color.copy(m.fill);
-    this.fill.intensity = m.fillPower * (i ? 1 : 0.72);
-    this.fill.position.copy(this.fill.target.position).add(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r * 0.8 + 0.18, z).normalize().multiplyScalar(8));
+    const way = i ? sphere(u, v) : new THREE.Vector3(-0.17, 0.48, 0.86);
+    this.around(way, this.fill.color).multiply(m.fill);
+    // 动的那一帧影子没法软，所以只留一点点，其余全靠 rest
+    this.fill.intensity = m.fillPower * (i ? 1 : 0.12);
+    const c = new Float64Array(18);
+    gather(c, way, this.fill.color, -this.fill.intensity);
+    const tone = new THREE.Color();
+    for (let k = 0; k < 160; k++) {
+      const w = sphere((k + 0.5) / 160, (k * 0.618034) % 1);
+      gather(c, w, this.around(w, tone).multiply(m.fill), m.fillPower / 160);
+    }
+    spread(c, this.rest.sh.coefficients);
+    this.fill.position.copy(this.fill.target.position).add(way.multiplyScalar(8));
 
     this.sky.color.copy(m.sky);
     this.sky.intensity = m.skyPower;
@@ -439,8 +489,7 @@ export class Stage {
     this.lamp.intensity = m.lamp;
     this.lamp.castShadow = m.lamp > 0.05;
     this.lamp.position.set(LAMP[0] + (p - 0.5) * 0.4, LAMP[1] - 0.42 + (q - 0.5) * 0.3, LAMP[2] + (u - 0.5) * 0.4);
-    this.shade.emissiveIntensity = 0.16 + m.lamp * 0.14;
-    this.bounce.intensity = m.bounce;
+    this.shade.emissiveIntensity = 0.1 + m.lamp * 0.17;
     this.scene.environmentIntensity = m.env;
 
     this.key.color.copy(m.key);
@@ -450,7 +499,7 @@ export class Stage {
     const s = this.view.uniforms;
     s.air.value.copy(m.air);
     s.disc.value.copy(m.disc);
-    s.town.value.copy(this.town).lerp(m.air, 0.35);
+    s.glow.value.copy(m.glow);
     s.high.value = m.high;
     s.lights.value = m.lights;
   }
@@ -492,7 +541,7 @@ export class Stage {
   private hold() {
     if (!this.live || !this.look || !this.at || this.held) return;
     if (this.hasOld || this.fresh > 0) {
-      this.blend(this.seen, this.sum[0], this.fresh, this.old);
+      this.blend(this.seen, this.sum[0], this.fresh * this.fresh * (3 - 2 * this.fresh), this.old);
       this.pose(this.at);
       this.render(0);
       this.blend(this.shot, this.shot, 1, this.was);
@@ -518,14 +567,14 @@ export class Stage {
       this.held = false;
       this.count = 1;
       this.fresh = 0;
-    } else {
+    } else if (this.count <= this.samples) {
       this.grind();
-      // 头几帧还没磨匀，先不用；后面越匀用得越多，磨到七成就全换过来
-      const k = Math.min(1, Math.max(0, (this.count - 1) / this.samples - 0.15) / 0.55);
-      this.fresh = k * k * (3 - 2 * k);
-    }
-    this.blend(this.seen, this.sum[0], this.fresh, null);
-    return this.count <= this.samples;
+      this.done = t;
+      // 还没亮出来过，前面没有东西可淡
+      if (this.count > this.samples && this.onReady) this.fresh = 1;
+    } else this.fresh = Math.min(1, Math.max(this.fresh, (t - this.done) / FADE_MS));
+    this.blend(this.seen, this.sum[0], this.fresh * this.fresh * (3 - 2 * this.fresh), null);
+    return this.fresh < 1;
   }
 
   private fences: WebGLSync[] = [];
@@ -555,14 +604,14 @@ export class Stage {
         return;
       }
       // 连着几帧都慢：老手机，或者没有显卡。影子粗一点，总共只磨两秒来钟
-      if (last) this.slow = t - last > 70 ? this.slow + 1 : 0;
-      if (this.slow === 3) this.samples = Math.max(8, Math.min(this.samples, Math.round(2000 / (t - last))));
+      if (last) this.slow = t - last > 45 ? this.slow + 1 : 0;
+      if (this.slow === 3 && this.count <= this.samples) this.samples = Math.max(8, Math.min(this.samples, Math.round(2000 / (t - last))));
       last = t;
       const more = this.step(t);
       this.mark();
-      // 头一回磨匀了才亮出来。一直有人在点、老停不下来，两秒半也亮
+      // 头一回磨匀了才亮出来。一直有人在点、老停不下来，两秒半也亮；正磨着就等它磨完
       this.since ||= t;
-      if (this.onReady && (!more || t - this.since > 2500)) {
+      if (this.onReady && (!more || (this.count === 1 && t - this.since > 2500))) {
         this.onReady();
         this.onReady = undefined;
       }
@@ -612,4 +661,4 @@ export class Stage {
 
 /** 字要先到，门牌和闹钟才印得上 */
 export const fontReady = () =>
-  document.fonts.load('700 64px "Door Face"', '0123456789:ABCDEF').then(() => undefined, () => undefined);
+  document.fonts.load('700 64px "Door Face"', '0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ').then(() => undefined, () => undefined);

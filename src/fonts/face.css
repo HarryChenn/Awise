@@ -1,4 +1,4 @@
-/* 印在物件上的字（门牌、闹钟）：Archivo 定死字宽字重，只有数字和几个字母。由 tools/font.py 生成 */
+/* 印在物件上的字（门牌、闹钟、牌子）：Archivo 定死字宽字重，只有数字和大写字母。由 tools/font.py 生成 */
 @font-face {
   font-family: 'Door Face';
   font-display: block;

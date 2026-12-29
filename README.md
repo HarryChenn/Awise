@@ -15,10 +15,10 @@ Answer twelve questions to furnish your room, then send the link to someone you 
 
 ## How it works
 
-1. **Furnish the room.** Pick a name and a wall colour, then tap through one question at a time. Every answer puts something in the room: your bedtime sets the clock and the sky outside, a cat sleeps on the bed if you have one, and regular drinkers get a row of bottles.
+1. **Furnish the room.** Pick a name and a wall colour, then tap through one question at a time. Every answer puts something in the room: your bedtime sets the clock and the sky outside, a cat sits on the bed if you have one, and regular drinkers get a row of bottles.
 2. **Say what matters most.** All twelve habits are listed together at the end, so you can weigh them against each other: *Whatever*, *Matters* or *Dealbreaker*. Each dealbreaker pins a red note to the board above the desk.
 3. **Add the practical things.** Rent, move-in date, own or shared bedroom, area and contact details are all optional.
-4. **Send the link.** Phones open the share sheet, computers copy it. The other person sees your room, but your answers stay folded away until they choose to look, so theirs aren't swayed. They furnish their own, see the comparison and send their link back. If you change your room later, send the link again: old links keep the old answers.
+4. **Send the link.** Phones open the share sheet, computers copy it. The other person sees your room, but your answers stay folded away until they choose to look, so theirs aren't swayed. Tapping anything in a room tells you what it stands for. They furnish their own, see the comparison and send their link back. If you change your room later, send the link again: old links keep the old answers.
 5. **Settle things.** For everything worth talking about, the same corner of both rooms is shown side by side with three rules to pick from. The ones you pick become a list of house rules you can send.
 6. **Living with more than one?** Paste everyone's links (a whole group chat works) and Awise suggests the groups of three to five that get along best.
 
@@ -78,7 +78,9 @@ src/engine/    Questions, fit, link format, sample people (no UI, all tested)
   house.ts     Three to five people: every pair, and the best groups
   link.ts      Room ↔ link
 src/room/      The 3D room (three.js)
+  house.ts     The house and furniture everyone has
   furnish.ts   The object behind each answer
+  stuff.ts     Wood, cloth, plaster and cat fur, all computed in shaders
   Flat.tsx     The same room as a flat drawing, for when 3D can't load or isn't supported
   load.ts      Downloads the 3D part, and tries again if that fails
   stage.ts     Lighting, camera, soft shadows
@@ -95,7 +97,7 @@ legacy-ios/    The 2022 SwiftUI code
 
 Clearly the same hand as [PlaVin](https://github.com/HarryChenn/Vinyl_Player_Simulator) and [PoCow](https://github.com/HarryChenn/PoCow): white pages, near-black text, almost no borders, black round buttons, Geist with Noto Sans SC, lucide icons, and one big scene alongside. Theirs are a record player and a card table; this one is a building cut open. Red is reserved for things to talk about.
 
-The rooms are built like stage sets rather than copies of real ones. Each is painted a single colour, walls, floor and furniture alike, so the things in a contrasting colour are your answers. Shapes are kept to arches, cylinders and thick slabs.
+The rooms are meant to be read. Only the walls are your colour; floors, furniture and fabrics look like the wood, paint and linen they'd be, so what stands out is your answers. Each answer is one recognisable thing, drawn a little larger than life: a pot on the boil if you cook every day, takeaway bags if you order in, two padlocked cupboards if you each use your own things. A red sign means no, a green one means welcome. Everything is modelled and textured in code, with no downloaded models or images.
 
 People who play music have PlaVin's turntable in their room, and people who host a lot have PoCow's cards on the table.
 

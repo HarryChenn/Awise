@@ -10,7 +10,7 @@ import { dateText, factText, listText } from '../i18n/format';
 import { pinOf, project } from '../room/frame';
 import { go } from '../route';
 import { agree, claim, Deal, DEALS, removePerson, setNext, useStore } from '../store';
-import { ByHand, IconBtn, Nav, Peek, Room, useShare } from './bits';
+import { ByHand, IconBtn, Nav, Peek, Room, Tags, useShare } from './bits';
 import { resumeStep } from './Home';
 
 /** 房间里最多标几处 */
@@ -40,8 +40,13 @@ function Visit({ them }: { them: Profile }) {
     <main className="page">
       <Nav />
       <div className="visit">
-        <div className="floor floor-one">
-          <Room look={them} />
+        <div>
+          <div className="floor floor-one">
+            <Room look={them}>
+              <Tags look={them} />
+            </Room>
+          </div>
+          <p className="note tap">{t('with.tap')}</p>
         </div>
         <div>
           <h1 className="ask-title" tabIndex={-1}>
@@ -109,6 +114,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
   const list = facts(me, them);
   const off = list.filter((f) => f.state === 'off').map((f) => t(`f.${f.key}` as Key));
   const best = could(me, them, m);
+  const pinned = talk.slice(0, PINS).map((r) => r.habit);
 
   return (
     <main className="page">
@@ -116,9 +122,11 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
       <div className="floor">
         <Room look={me}>
           <Pins rows={talk} side="me" deal={deal} />
+          <Tags look={me} pinned={pinned} />
         </Room>
         <Room look={them}>
           <Pins rows={talk} side="them" deal={deal} />
+          <Tags look={them} pinned={pinned} />
         </Room>
         <Score n={m.score} clash={hits(m)} />
       </div>
@@ -126,6 +134,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
         <span>{t('with.you')}</span>
         <span>{them.name}</span>
       </div>
+      <p className="note tap">{t('with.tap')}</p>
 
       <header className="verdict">
         <h1 className="title" tabIndex={-1}>

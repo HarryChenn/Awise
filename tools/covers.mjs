@@ -13,7 +13,8 @@ const only = process.argv.slice(2);
 const ids = Array.from({ length: 8 }, (_, i) => `smp0${i + 1}`).filter((id) => !only.length || only.includes(id));
 mkdirSync('public/covers', { recursive: true });
 
-const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
+// 画的时候不管源文件改没改，不然改一个字页面就刷新，画了一半的全没了
+const server = await createServer({ server: { port: 0, hmr: false, watch: null }, logLevel: 'error' });
 await server.listen();
 const url = `${server.resolvedUrls.local[0]}tools/covers.html`;
 const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];

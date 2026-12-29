@@ -7,6 +7,7 @@ import { HABITS, optionCount } from '../src/engine/habits';
 import { encode } from '../src/engine/link';
 import { blank, PAINT_COUNT, Profile } from '../src/engine/profile';
 import { en, Key, zh } from '../src/i18n/dict';
+import { traits } from '../src/engine/traits';
 import { I18nProvider, translate } from '../src/i18n';
 import { BOARD, D, H, project, spotOf, W } from '../src/room/frame';
 import { PAINTS } from '../src/room/paints';
@@ -52,6 +53,16 @@ describe('文案', () => {
     const want = HABITS.flatMap((h) => [`h.${h}`, `q.${h}`, ...[0, 1, 2].map((k) => `deal.${h}.${k}`), ...Array.from({ length: optionCount(h) }, (_, i) => `q.${h}.${i}`)]);
     expect(Object.keys(en).filter((k) => /^(h|q|deal)\./.test(k)).sort()).toEqual(want.sort());
     expect(translate('zh', 'set.step', { n: 3 })).toBe('第 3 题，共 12 题');
+  });
+
+  it('短句对得上真有的答案', () => {
+    const all = Object.keys(en).filter((k) => k.startsWith('s.') && k !== 's.none');
+    for (const k of all) expect(en, k).toHaveProperty([k.replace('s.', 'q.')]);
+    // 每个答案都是极端的人，短句一条不缺
+    for (const last of [false, true]) {
+      const answers = HABITS.map((h) => (last ? optionCount(h) - 1 : 0));
+      for (const k of traits({ answers, weights: HABITS.map(() => 1) }, 12)) expect(all).toContain(`s.${k}`);
+    }
   });
 });
 
@@ -103,7 +114,7 @@ describe('地址', () => {
 describe('整页渲染', () => {
   const clean = (out: string, lang: string) => {
     expect(out).not.toMatch(/\{\w+\}/);
-    expect(out).not.toMatch(/>(home|set|room|people|with|house|deal|weight|bed|q|h|f|v)\.[a-z]/);
+    expect(out).not.toMatch(/>(home|set|room|people|with|house|deal|weight|bed|q|h|s|f|v)\.[a-z]/);
     if (lang === 'en') expect(out).not.toMatch(/[一-鿿]/);
   };
 
@@ -123,6 +134,9 @@ describe('整页渲染', () => {
       clean(mine, lang);
       const people = await page(lang, ann(), [ann({ id: 'bbbbb', name: 'Bob' })], async () => { const { People } = await import('../src/ui/People'); return <People />; });
       expect(people).toContain('Bob');
+      // 每张卡都写着这个人是什么样；样样居中的也照实写
+      expect(people.split('class="traits"').length - 1).toBe(9);
+      expect(people).toContain((lang === 'en' ? en : zh)['s.none']);
       // 一间收到的、八间示例、三组一起住的
       expect(people.split('%</b>').length - 1).toBe(12);
       clean(people, lang);
