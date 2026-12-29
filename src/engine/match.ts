@@ -1,4 +1,4 @@
-import { BOTTOM_LINE, clashAt, FIT, Habit, HABITS, weightOf, WEIGHTS } from './habits';
+import { BOTTOM_LINE, clashAt, FIT, Habit, HABITS, heft, weightOf, WEIGHTS } from './habits';
 import { Profile } from './profile';
 
 /** 碰到底线：再合得来，总分也不超过这个数 */
@@ -89,7 +89,8 @@ export function match(me: Profile, them: Profile, agreed: (h: Habit) => boolean 
       if (wm === BOTTOM_LINE && raw[0] <= clashAt(habit)) clash.push('me');
       if (wt === BOTTOM_LINE && raw[1] <= clashAt(habit)) clash.push('them');
     }
-    off.push({ mine: WEIGHTS[wm] * pain(mine) * FULL, theirs: WEIGHTS[wt] * pain(theirs) * FULL });
+    const full = FULL * heft(habit);
+    off.push({ mine: WEIGHTS[wm] * pain(mine) * full, theirs: WEIGHTS[wt] * pain(theirs) * full });
     return {
       habit, me: a, them: b, mine, theirs, clash, why,
       cost: 0,
@@ -111,6 +112,13 @@ export function match(me: Profile, them: Profile, agreed: (h: Habit) => boolean 
   rows.forEach((r, i) => (r.cost = all ? Math.round(((100 - whole) * share[i]) / all) : 0));
 
   const order = new Map(rows.map((r, i) => [r, share[i]]));
+  // 没有哪件差得远，可小事凑多了分也不高：把扣得最多的两件拿出来谈，不能只说「先谈谈」却不说谈什么
+  if (Math.round(whole) < GOOD && !rows.some((r) => r.talk))
+    [...rows]
+      .filter((r) => r.cost > 0 && !agreed(r.habit) && (weightOf(me, HABITS.indexOf(r.habit)) > 0 || weightOf(them, HABITS.indexOf(r.habit)) > 0))
+      .sort((x, y) => order.get(y)! - order.get(x)!)
+      .slice(0, 2)
+      .forEach((r) => (r.talk = true));
   rows.sort((x, y) => y.clash.length - x.clash.length || Number(y.talk) - Number(x.talk) || order.get(y)! - order.get(x)!);
 
   const clashes = rows.filter((r) => r.clash.length > 0);
@@ -136,7 +144,7 @@ export const could = (me: Profile, them: Profile, m: Match) => {
 export type Verdict = 'great' | 'good' | 'far' | 'clash' | 'block';
 
 export const verdict = (m: Match): Verdict =>
-  m.clashes.length ? 'clash' : m.blocked ? 'block' : m.score >= GOOD ? 'great' : m.score >= 65 ? 'good' : 'far';
+  m.clashes.length ? 'clash' : m.blocked ? 'block' : m.score >= GOOD || !m.rows.some((r) => r.talk) ? 'great' : m.score >= 65 ? 'good' : 'far';
 
 /** 实际的事不进百分比，单独列出来：钱、日子、人数、怎么住、性别 */
 export type FactKey = 'budget' | 'movein' | 'mates' | 'room' | 'area' | 'gender' | 'year';

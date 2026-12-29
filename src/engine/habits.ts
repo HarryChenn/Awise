@@ -82,6 +82,13 @@ export const clashAt = (h: Habit) => Math.max(0.2, Math.min(...FIT[h].flat()));
 /** 每件事有几个选项 */
 export const optionCount = (h: Habit) => FIT[h].length;
 
+/**
+ * 两个人都一样在意时，哪几件更伤和气。顺序照学生调查：打扫、作息、吵总在最前面，
+ * 想不想做朋友很少有人列成矛盾。差多少倍是按常识定的，调查里没有这个数。出处见 README「怎么算」。
+ */
+const HEFT: Partial<Record<Habit, number>> = { clean: 1.2, sleep: 1.2, music: 1.2, social: 0.8 };
+export const heft = (h: Habit) => HEFT[h] ?? 1;
+
 /** 随便 / 在意 / 底线 */
 export const WEIGHTS = [0.25, 1, 1.8] as const;
 export const BOTTOM_LINE = 2;
