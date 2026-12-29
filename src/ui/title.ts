@@ -21,7 +21,8 @@ function nameOf(t: T, lang: Lang, route: Route, me: Profile, people: Profile[]):
       return t('home.start');
     case 'edit': {
       const habit = HABITS[route.step - 1];
-      const what: Key = habit ? `h.${habit}` : route.step === 0 ? 'set.name' : route.step === PICK ? 'weight.lines' : 'with.facts';
+      if (habit) return t('room.redo', { what: t(`h.${habit}`) });
+      const what: Key = route.step === 0 ? 'set.name' : route.step === PICK ? 'weight.lines' : 'with.facts';
       return t('room.edit', { what: t(what) });
     }
     case 'room':

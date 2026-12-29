@@ -3,7 +3,8 @@ import { FINAL, FIT, Habit, HABITS, lineCount, optionCount } from '../src/engine
 import { house, houses } from '../src/engine/house';
 import { CLASH_CAP, could, facts, match, plan, verdict } from '../src/engine/match';
 import { blank, dateToDays, daysToDate, doorNumber, isDone, newId, Profile } from '../src/engine/profile';
-import { decode, encode, findRoom, findRooms, linkOf } from '../src/engine/link';
+import { Deal, readOffer, writeOffer } from '../src/engine/deal';
+import { decode, encode, findMail, findRoom, findRooms, linkOf, mailCode } from '../src/engine/link';
 import { isSample, samples } from '../src/engine/samples';
 import { traits } from '../src/engine/traits';
 
@@ -296,6 +297,30 @@ describe('房间链接', () => {
     const [a, b] = [person({ id: 'aaaaa' }), person({ id: 'bbbbb', name: 'Bob' })];
     expect(findRooms(`小A：${linkOf(a, 'https://x/')}\n小B: ${linkOf(b, 'https://x/')} 看看`)).toEqual([a, b]);
     expect(findRooms('没有')).toEqual([]);
+  });
+
+  it('约定跟在房间后面，写给谁、挑了哪几条都不丢；没带的就是没有', () => {
+    const deal: Deal = { sleep: [0, 2], smoke: [1], study: [0, 1, 2] };
+    const link = linkOf(full, 'https://x.github.io/Awise/#/with/bobob', { to: 'bobob', deal });
+    expect(findMail(`约定\n点开就能看：${link}\n好吗`)).toEqual([{ room: full, offer: { to: 'bobob', deal } }]);
+    expect(findMail(`${link}. ok`)).toEqual([{ room: full, offer: { to: 'bobob', deal } }]);
+    expect(findMail(linkOf(full, 'https://x/'))).toEqual([{ room: full, offer: undefined }]);
+    // 一条都没挑也写上：对方那边收着的旧约定要跟着撤掉
+    expect(findMail(linkOf(full, 'https://x/', { to: 'bobob', deal: {} }))[0].offer).toEqual({ to: 'bobob', deal: {} });
+    for (let n = 0; n < 8; n++) expect(writeOffer(readOffer('aaaaa', String(n).repeat(12)))).toBe(`aaaaa${String(n).repeat(12)}`);
+  });
+
+  it('没更新的旧页面也打得开带约定的链接：它只认前面那间房', () => {
+    // 加约定之前线上用的那一行，一字不改
+    const OLD = /([12])([0-9a-z]{5})([0-9a-e]{12})([0-9]{6,7})\.([0-9a-z]{0,5})\.([0-9a-z]{0,4})\.([\w-]*)/;
+    const code = mailCode({ room: full, offer: { to: 'bobob', deal: { clean: [1] } } });
+    expect(OLD.exec(code)![0]).toBe(encode(full));
+    expect(findRoom(code)).toEqual(full);
+  });
+
+  it('约定那段被截断或改坏，房间照样打得开，只是没有约定', () => {
+    const code = mailCode({ room: full, offer: { to: 'bobob', deal: { clean: [1] } } });
+    for (const bad of [code.slice(0, -1), code.slice(0, -14), code.slice(0, -1) + '9', code.slice(0, -12) + 'xxxxxxxxxxxx']) expect(findMail(bad), bad).toEqual([{ room: full, offer: undefined }]);
   });
 
   it('改坏的、越界的一律不认', () => {

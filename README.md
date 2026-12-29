@@ -19,7 +19,7 @@ Answer twelve questions to furnish your room, then send the link to someone you 
 2. **Say what matters most.** All twelve habits are listed together at the end, so you can weigh them against each other: *Whatever*, *Matters* or *Dealbreaker*. Each dealbreaker pins a red note to the board above the desk.
 3. **Add the practical things.** Rent, move-in date, own or shared bedroom, area and contact details are all optional.
 4. **Send the link.** Phones open the share sheet, computers copy it. The other person sees your room, but your answers stay folded away until they choose to look, so theirs aren't swayed. Tapping anything in a room tells you what it stands for. They furnish their own, see the comparison and send their link back. If you change your room later, send the link again: old links keep the old answers.
-5. **Settle things.** For everything worth talking about, the same corner of both rooms is shown side by side with three rules to pick from. The ones you pick become a list of house rules you can send.
+5. **Settle things.** For everything worth talking about, the same corner of both rooms is shown side by side with three rules to pick from. The ones you pick become a list of house rules. Send it, and your room link goes along with your picks inside: when the other person opens it, they see each rule you chose, agree one by one or all at once, add their own and send it back.
 6. **Living with more than one?** Paste everyone's links (a whole group chat works) and Awise suggests the groups of three to five that get along best.
 
 On a phone you can add it to the home screen, where it opens like an app and works offline. The interface is in English and Chinese and follows your browser on the first visit.
@@ -41,7 +41,7 @@ How well each pair of answers fits is written in the `FIT` tables in `src/engine
 
 ## Where your answers go
 
-They stay in your browser. When you share, they are written after the `#` in the link, a part browsers never send to a server. There are no accounts and there is no backend. Anyone who has the link can read what's in it, contact details included, so send it only to people you might live with.
+They stay in your browser. When you share, they are written after the `#` in the link (along with the house rules you picked, if you send those), a part browsers never send to a server. There are no accounts and there is no backend. Anyone who has the link can read what's in it, contact details included, so send it only to people you might live with.
 
 The eight sample rooms are made up, and the site says so.
 
@@ -77,6 +77,7 @@ src/engine/    Questions, fit, link format, sample people (no UI, all tested)
   match.ts     Score, dealbreakers, what to talk about, practical things
   house.ts     Three to five people: every pair, and the best groups
   link.ts      Room ↔ link
+  deal.ts      House rules, and how they travel in the link
 src/room/      The 3D room (three.js)
   house.ts     The house and furniture everyone has
   furnish.ts   The object behind each answer

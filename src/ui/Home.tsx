@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { encode, findRooms } from '../engine/link';
+import { findMail, mailCode } from '../engine/link';
 import { isDone } from '../engine/profile';
 import { useI18n } from '../i18n';
 import { go, PICK } from '../route';
@@ -57,13 +57,13 @@ export function PasteLink({ big = false, bad = false }: { big?: boolean; bad?: b
   const [wrong, setWrong] = useState(bad);
 
   const open = (value: string) => {
-    const list = findRooms(value);
+    const list = findMail(value);
     // 整段聊天记录里有好几间：都收下，去看单子
     if (list.length > 1) {
-      list.filter((p) => p.id !== me.id).forEach(addPerson);
+      list.filter((m) => m.room.id !== me.id).forEach((m) => addPerson(m.room, m.offer));
       setText('');
       go('people');
-    } else if (list.length) go(`r=${encode(list[0])}`);
+    } else if (list.length) go(`r=${mailCode(list[0])}`);
     else setWrong(value.trim() !== '');
     return list.length > 0;
   };
@@ -90,7 +90,7 @@ export function PasteLink({ big = false, bad = false }: { big?: boolean; bad?: b
           }}
           // 粘贴进来是完整链接就直接打开，不用再按一下
           onPaste={(e) => {
-            if (findRooms(e.clipboardData.getData('text')).length) {
+            if (findMail(e.clipboardData.getData('text')).length) {
               e.preventDefault();
               open(e.clipboardData.getData('text'));
             }

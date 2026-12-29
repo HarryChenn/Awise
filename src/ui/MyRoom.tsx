@@ -48,7 +48,7 @@ export function MyRoom() {
         <span className="go">{share.copied ? <Check /> : share.sheet ? <Share /> : <Copy />}</span>
         <span aria-live="polite">{t(share.copied ? 'room.copied' : share.sheet ? 'room.share' : 'room.copy')}</span>
       </button>
-      {share.failed && <ByHand me={me} />}
+      {share.failed && <ByHand url={share.url} />}
       <p className="note under">{t(share.stale ? 'room.stale' : 'room.note')}</p>
       <a className="text strong" href="#/people">
         {t('room.others')}
@@ -58,7 +58,7 @@ export function MyRoom() {
       <ul className="lines">
         {HABITS.map((h, i) => (
           <li key={h}>
-            <a href={`#/edit/${i + 1}`} aria-label={`${t('room.edit', { what: t(`h.${h}`) })}: ${t(`q.${h}.${me.answers[i]}` as Key)}`}>
+            <a href={`#/edit/${i + 1}`} aria-label={`${t('room.redo', { what: t(`h.${h}`) })}: ${t(`q.${h}.${me.answers[i]}` as Key)}`}>
               <span>{t(`h.${h}`)}</span>
               <b>{t(`q.${h}.${me.answers[i]}` as Key)}</b>
               {weightOf(me, i) !== 1 && <small className={weightOf(me, i) === 2 ? 'tag tag-ink' : 'tag'}>{t(`weight.${weightOf(me, i)}` as Key)}</small>}
