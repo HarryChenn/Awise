@@ -261,6 +261,63 @@ describe('整页渲染', () => {
     expect(box.has('awise-deals')).toBe(false);
   });
 
+  it('对方寄来的约定：标出谁选了什么，能一条条同意，也能全都同意；写给别人的不算', async () => {
+    const me = ann({ id: 'aaaaa', answers: HABITS.map((h) => (h === 'clean' ? 0 : 1)) });
+    const bob = ann({ id: 'bbbbb', name: 'Bob', answers: HABITS.map((h) => (h === 'clean' ? 3 : 1)) });
+    const see = (to: string, act: (s: typeof import('../src/store')) => void = () => {}) =>
+      page('en', me, [], async () => {
+        const store = await import('../src/store');
+        store.addPerson(bob, { to, deal: { clean: [0, 2] } });
+        act(store);
+        const { With } = await import('../src/ui/With');
+        return <With id="bbbbb" />;
+      });
+
+    const fresh = await see('aaaaa');
+    expect(fresh).toContain('Bob picked 2 rules');
+    expect(fresh.match(/Bob picked this/g)).toHaveLength(2);
+    expect(fresh).toContain('0 of 1 agreed by both');
+    expect(fresh).toContain('Agree to All');
+    expect(fresh).not.toContain('Copy the Rules');
+
+    const half = await see('aaaaa', (s) => { s.agree('bbbbb', 'clean', 0); s.agree('bbbbb', 'clean', 1); });
+    expect(half).toContain('Bob picked a rule');
+    expect(half).toContain('1 of 1 agreed by both');
+    expect(half).toContain('waiting for Bob');
+    expect(half).toContain('Copy the Rules');
+
+    const done = await see('aaaaa', (s) => s.agreeAll('bbbbb', { clean: [0, 2] }));
+    expect(done).toContain('You and Bob picked the same rules');
+    expect(done).not.toContain('Agree?');
+    expect(box.get('awise-deals')).toBe('{"bbbbb":{"clean":[0,2]}}');
+
+    const other = await see('ccccc');
+    expect(other).not.toContain('Bob picked');
+    expect(other).toContain('0 of 1 settled');
+    for (const out of [fresh, half, done, other]) clean(out, 'en');
+  });
+
+  it('寄来的约定：重发就换新的，撤空了就没有；不带约定的链接不动它；移走这个人一起删掉', async () => {
+    box.clear();
+    vi.resetModules();
+    const store = await import('../src/store');
+    const bob = ann({ id: 'bbbbb', name: 'Bob' });
+    store.addPerson(bob, { to: 'aaaaa', deal: { clean: [0] } });
+    store.addPerson(bob);
+    expect(store.get().offers.bbbbb).toEqual({ to: 'aaaaa', deal: { clean: [0] } });
+    store.addPerson(bob, { to: 'aaaaa', deal: { clean: [1] } });
+    expect(JSON.parse(box.get('awise-offers')!)).toEqual({ bbbbb: { to: 'aaaaa', deal: { clean: [1] } } });
+    store.addPerson(bob, { to: 'aaaaa', deal: {} });
+    expect(box.has('awise-offers')).toBe(false);
+    store.addPerson(bob, { to: 'aaaaa', deal: { clean: [1] } });
+    store.removePerson('bbbbb');
+    expect(box.has('awise-offers')).toBe(false);
+    // 存坏了的扔掉，不影响别的
+    box.set('awise-offers', '{"bbbbb":{"to":"??","deal":{"clean":[0]}},"ccccc":{"to":"aaaaa","deal":{"clean":[7,1]}},"ddddd":null}');
+    vi.resetModules();
+    expect((await import('../src/store')).get().offers).toEqual({ ccccc: { to: 'aaaaa', deal: { clean: [1] } } });
+  });
+
   it('存的数据坏了也打得开', async () => {
     for (const bad of ['{', '[]', '{"id":"??"}', '{"id":"aaaaa","name":"A","answers":[99,"x"],"weights":null}']) {
       box.clear();

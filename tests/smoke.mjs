@@ -73,7 +73,7 @@ const flow = async () => {
   say('甲布置好了，链接复制到了');
   const link = await a.evaluate(() => navigator.clipboard.readText());
   assert.match(link, /#r=2/);
-  await a.getByRole('link', { name: '改打扫: 一周几次' }).getByText('底线').waitFor();
+  await a.getByRole('link', { name: '改「打扫」: 一周几次' }).getByText('底线').waitFor();
 
   await Promise.all([change(a), visit(link)]);
 };
@@ -81,10 +81,10 @@ const flow = async () => {
 /** 甲回来改答案 */
 const change = async (a) => {
   // 点左箭头是不改了；名字清空了走开，也不会丢掉整间房
-  await a.getByRole('link', { name: /改做饭: 一周几次/ }).click();
+  await a.getByRole('link', { name: /改「做饭」: 一周几次/ }).click();
   await a.getByText('基本点外卖').click();
   await a.getByRole('button', { name: '不改了' }).click();
-  await a.getByRole('link', { name: /改做饭: 一周几次/ }).waitFor();
+  await a.getByRole('link', { name: /改「做饭」: 一周几次/ }).waitFor();
   await a.getByRole('link', { name: '改名字、墙漆' }).click();
   await a.getByLabel('名字').fill('');
   await a.goBack();
@@ -93,10 +93,10 @@ const change = async (a) => {
 
   // 刷新以后还在；从单子上改一题，改完回到房间，提醒链接旧了
   await a.reload();
-  await a.getByRole('link', { name: /改做饭/ }).click();
+  await a.getByRole('link', { name: /改「做饭」/ }).click();
   await a.getByText('几乎每天').click();
   await a.getByRole('button', { name: '好了' }).click();
-  await a.getByRole('link', { name: /改做饭: 几乎每天/ }).waitFor();
+  await a.getByRole('link', { name: /改「做饭」: 几乎每天/ }).waitFor();
   await a.getByText('房间改过了').waitFor();
 
   await a.close();
@@ -132,7 +132,7 @@ const visit = async (link) => {
   await b.getByRole('button', { name: '复制约定' }).click();
   await b.getByText('复制好了').waitFor();
   const rules = await b.evaluate(() => navigator.clipboard.readText());
-  assert.ok(rules.startsWith('小乙和阿甲的室友约定\n') && rules.includes('抽烟：只下楼抽') && rules.includes('每人每月 $1,000 以内'), rules);
+  assert.ok(rules.startsWith('小乙和阿甲的室友约定\n') && rules.includes('抽烟：只下楼抽') && rules.includes('每人每月 $1,000 以内') && /\n点开就能看到约定，也能直接同意：http\S+#r=2\S+$/.test(rules), rules);
   await b.reload();
   await b.getByText('谈好 2 件').waitFor();
 
@@ -159,8 +159,12 @@ const look = async (size, tag, locale) => {
       id: 'aaaaa', name: 'WWWWWWWWWWWW', paint: 1, answers: [2, 2, 1, 1, 1, 2, 0, 1, 3, 3, 1, 1], weights: [2, 1, 1, 0, 1, 1, 1, 1, 2, 1, 0, 1],
       budget: 999999, currency: 0, movein: 2770, mates: 4, room: 2, gender: 2, sameGender: true, year: 5, area: 'W'.repeat(40), contact: 'w'.repeat(40),
     }));
+    // 名字最长、件件不一样、还寄来一堆约定的人
+    localStorage.setItem('awise-people', JSON.stringify([`2bobob11aaa1aa11aa0000000...${btoa(`${'M'.repeat(12)}\n\n`).replace(/=/g, '')}`]));
+    localStorage.setItem('awise-offers', JSON.stringify({ bobob: { to: 'aaaaa', deal: { sleep: [0, 1, 2], guests: [0], clean: [1, 2] } } }));
+    localStorage.setItem('awise-deals', JSON.stringify({ bobob: { sleep: [0], music: [0, 1] } }));
   });
-  for (const at of ['', 'set/0', 'set/9', 'set/13', 'set/14', 'edit/1', 'room', 'people', 'with/smp02', 'house/smp02+smp05+smp07+smp04', 'with/nope']) {
+  for (const at of ['', 'set/0', 'set/9', 'set/13', 'set/14', 'edit/1', 'room', 'people', 'with/smp02', 'with/bobob', 'house/smp02+smp05+smp07+smp04', 'with/nope']) {
     await page.goto(`${base}#/${at}`);
     await page.waitForTimeout(700);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -179,10 +183,80 @@ const look = async (size, tag, locale) => {
       });
       assert.deepEqual(cut, [], `${tag} ${at} 有字看不全`);
     }
+    if (at === 'with/bobob') {
+      await page.getByRole('button', { name: 'MMMMMMMMMMMM picked 5 rules' }).waitFor();
+      await page.locator('.s-rules').screenshot({ path: `${OUT}/${tag}-rules.png` });
+    }
     if (at === 'with/smp02') assert.equal(await page.title(), 'You and Leo · Awise');
     await page.screenshot({ path: `${OUT}/${tag}-${at.replace(/\W/g, '-') || 'home'}.png` });
   }
   await page.close();
+};
+
+/** 两个人来回一趟：甲挑好约定发过去，乙点开就看得到，改一条、同意剩下的发回来，甲看到哪条还没同意 */
+const pact = async () => {
+  const person = (id, name, answers) => ({ id, name, paint: 1, answers, weights: Array(12).fill(1), budget: null, currency: 0, movein: null, mates: null, room: 0, gender: 0, sameGender: false, year: 0, area: '', contact: '' });
+  const [jia, yi] = [person('jiaaa', '阿甲', [0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1]), person('yiiii', '小乙', [4, 4, 3, 1, 3, 3, 1, 1, 1, 1, 1, 1])];
+  const enter = async (who, size) => {
+    const page = await open(size, 'zh-CN', { flags: ['--disable-3d-apis', '--disable-gpu'] });
+    await page.addInitScript((me) => localStorage.getItem('awise-me') || localStorage.setItem('awise-me', me), JSON.stringify(who));
+    await page.goto(base);
+    return page;
+  };
+  const [a, b] = await Promise.all([enter(jia, { width: 1280, height: 800 }), enter(yi, { width: 390, height: 844 })]);
+  const copied = async (page, button) => {
+    await page.getByRole('button', { name: button }).click();
+    await page.getByText('复制好了').waitFor();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  const paste = async (page, text) => {
+    await page.goto(`${base}#/people`);
+    await page.getByLabel('粘贴房间链接').fill(text);
+    await page.keyboard.press('Enter');
+  };
+
+  // 乙先把自己的房间发给甲
+  await b.goto(`${base}#/room`);
+  await paste(a, await copied(b, '复制我的链接'));
+  await a.getByText('先谈这几件').waitFor();
+  assert.equal(await a.getByText('小乙选了').count(), 0);
+  for (const what of ['23 点以后关大灯、戴耳机', '厨房、卫生间一周一轮', '来人之前先说一声']) await a.getByRole('button', { name: what }).click();
+  await a.getByText('谈好 3 件').waitFor();
+  const first = await copied(a, '复制约定');
+
+  // 整段话贴进去就行
+  await paste(b, first);
+  await b.getByRole('button', { name: '阿甲挑了 3 条约定' }).waitFor();
+  await b.screenshot({ path: `${OUT}/pact-1.png` });
+  await b.getByRole('button', { name: '阿甲挑了 3 条约定' }).click();
+  await b.waitForTimeout(300);
+  const at = await b.locator('.s-rules h2').boundingBox();
+  assert.ok(at.y > 0 && at.y < 844, `点了没有跳到约定那里，还差 ${at.y}px`);
+  await b.screenshot({ path: `${OUT}/pact-2.png` });
+  await b.getByRole('button', { name: '同意: 厨房、卫生间一周一轮' }).click();
+  await b.getByText('两人都同意 1 件').waitFor();
+  await b.getByRole('button', { name: '全都同意' }).click();
+  await b.getByText('你和阿甲选的一样').waitFor();
+  // 自己再添一条，发回去
+  await b.locator('.deals').getByRole('button', { name: '晚回来的人轻手轻脚' }).click();
+  await b.getByText('等阿甲同意').waitFor();
+  await b.screenshot({ path: `${OUT}/pact-3.png` });
+  const reply = await copied(b, '复制约定');
+
+  await paste(a, reply);
+  await a.getByRole('button', { name: '小乙挑了一条约定' }).waitFor();
+  await a.getByText('两人都同意 3 件').waitFor();
+  await a.screenshot({ path: `${OUT}/pact-4.png` });
+  await a.getByRole('button', { name: '同意: 晚回来的人轻手轻脚' }).click();
+  await a.getByText('你和小乙选的一样').waitFor();
+  assert.equal(await a.getByText('小乙挑了').count(), 0);
+
+  // 转给第三个人：房间打得开，约定不是写给他的，不出现
+  const c = await enter(person('bingg', '小丙', yi.answers), { width: 390, height: 844 });
+  await paste(c, first);
+  await c.getByText('先谈这几件').waitFor();
+  assert.equal(await c.getByText('阿甲挑了').count(), 0);
+  await Promise.all([a, b, c].map((p) => p.close()));
 };
 
 /** 列表翻到一半点进去，从头看；退回来还在原处。系统收走画布，自己会重画 */
@@ -366,6 +440,7 @@ try {
     断网: offline,
     来回: back,
     平面: flat,
+    约定: pact,
     重下: again,
     影子: shadow,
     进门: () => Promise.all([enter(100), enter(9000)]),

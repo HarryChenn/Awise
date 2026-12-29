@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { decode, findRoom } from './engine/link';
+import { findMail } from './engine/link';
 import { isDone } from './engine/profile';
 import { I18nProvider, useI18n } from './i18n';
 import { spot, swap, useRoute } from './route';
@@ -62,12 +62,12 @@ function usePage(key: string) {
 
 /** 打开了一条房间链接：记下来，换成短地址，免得后退又回到这里 */
 function Open({ code }: { code: string }) {
-  const p = decode(code) ?? findRoom(code);
+  const { room: p, offer } = findMail(code)[0] ?? {};
   useEffect(() => {
     if (!p) return;
     const { me } = get();
     if (p.id === me.id) return swap(isDone(me) ? 'room' : 'set/0');
-    addPerson(p);
+    addPerson(p, offer);
     if (!isDone(me)) setNext(p.id);
     swap(`with/${p.id}`);
     // 只看地址，p 每次重新解出来都一样

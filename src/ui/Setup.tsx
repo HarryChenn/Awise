@@ -76,7 +76,7 @@ export function Setup({ step: asked, edit }: { step: number; edit: boolean }) {
             ))}
           </p>
         )}
-        {habit && <p className="note">{t('set.step', { n: step })}</p>}
+        {habit && !edit && <p className="note">{t('set.step', { n: step })}</p>}
         <h1 className="ask-title" tabIndex={-1}>
           {t(habit ? (`q.${habit}` as Key) : step === 0 ? 'set.name.q' : step === PICK ? 'set.pick.q' : 'set.last.q')}
         </h1>

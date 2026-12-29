@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { ArrowRight, Check, Copy, Share, Trash2 } from 'lucide-react';
-import { HABITS } from '../engine/habits';
+import { useRef, useState } from 'react';
+import { ArrowDown, ArrowRight, Check, Copy, Share, Trash2 } from 'lucide-react';
+import { both, Deal, DEALS } from '../engine/deal';
+import { Habit, HABITS } from '../engine/habits';
 import { could, Fact, facts, match, Match, plan, Row, verdict } from '../engine/match';
 import { isDone, Profile } from '../engine/profile';
 import { isSample, samples } from '../engine/samples';
@@ -10,7 +11,7 @@ import { dateText, factText, listText } from '../i18n/format';
 import { pinOf, project } from '../room/frame';
 import { useCover } from '../room/snap';
 import { go } from '../route';
-import { agree, claim, Deal, DEALS, removePerson, setNext, useStore } from '../store';
+import { agree, agreeAll, claim, removePerson, setNext, useStore } from '../store';
 import { ByHand, IconBtn, Nav, Peek, Room, Tags, useShare } from './bits';
 import { resumeStep } from './Home';
 import { useWarm } from './LiveRoom';
@@ -110,18 +111,29 @@ function Visit({ them }: { them: Profile }) {
 
 function Compare({ me, them }: { me: Profile; them: Profile }) {
   const { t, lang } = useI18n();
-  const deal = useStore().deals[them.id] ?? {};
+  const { deals, offers } = useStore();
+  const deal = deals[them.id] ?? {};
+  // 写给别人的约定转到了我手上，不算
+  const offer = offers[them.id]?.to === me.id ? offers[them.id].deal : undefined;
   const m = match(me, them);
-  const share = useShare(me);
+  const share = useShare(me, isSample(them.id) ? {} : { offer: { to: them.id, deal } });
+  const page = useRef<HTMLElement>(null);
   const talk = m.rows.filter((r) => r.talk);
   const fine = m.rows.filter((r) => !r.talk);
   const list = facts(me, them);
   const off = list.filter((f) => f.state === 'off').map((f) => t(`f.${f.key}` as Key));
   const best = could(me, them, m);
   const pinned = talk.slice(0, PINS).map((r) => r.habit);
+  // 对方挑了、我还没点头的有几条
+  const waiting = talk.flatMap((r) => (offer?.[r.habit] ?? []).filter((k) => !deal[r.habit]?.includes(k))).length;
+  const toRules = () => {
+    const h = page.current?.querySelector<HTMLElement>('.s-rules h2');
+    h?.focus({ preventScroll: true });
+    h?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
 
   return (
-    <main className="page">
+    <main className="page" ref={page}>
       <Nav />
       <div className="floor">
         <Room look={me}>
@@ -151,6 +163,12 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
           talk.length > 0 && !m.blocked && best > m.score && <p className="next">{t('with.could', { n: best })}</p>
         )}
         {off.length > 0 && <p className="offs">{t('with.offs', { list: listText(lang, off) })}</p>}
+        {waiting > 0 && (
+          <button className="pill" onClick={toRules}>
+            <ArrowDown />
+            {t(waiting === 1 ? 'with.offer.1' : 'with.offer', { name: them.name, n: waiting })}
+          </button>
+        )}
       </header>
 
       <div className="columns">
@@ -160,7 +178,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
               <h2 className="sub">{t('with.talk')}</h2>
               <ol className="talk">
                 {talk.map((r, i) => (
-                  <Talk key={r.habit} row={r} n={i + 1} me={me} them={them} picked={deal[r.habit] ?? []} />
+                  <Talk key={r.habit} row={r} n={i + 1} me={me} them={them} picked={deal[r.habit] ?? []} offered={offer?.[r.habit] ?? []} />
                 ))}
               </ol>
             </section>
@@ -175,7 +193,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
           </section>
         </div>
         <div className="along">
-          {talk.length > 0 && <Rules me={me} them={them} talk={talk} deal={deal} />}
+          {talk.length > 0 && <Rules me={me} them={them} talk={talk} deal={deal} offer={offer} />}
           {list.length > 0 && (
             <section>
               <h2 className="sub">{t('with.facts')}</h2>
@@ -211,7 +229,7 @@ function Compare({ me, them }: { me: Profile; them: Profile }) {
               </button>
             </div>
           )}
-          {share.failed && <ByHand me={me} />}
+          {share.failed && <ByHand url={share.url} />}
           {isSample(them.id) && <p className="note under">{t('people.made')}</p>}
         </div>
       </div>
@@ -242,7 +260,7 @@ const Pins = ({ rows, side, deal }: { rows: Row[]; side: 'me' | 'them'; deal: De
 );
 
 /** 一件要谈的事：两边那样东西放大了摆在一起，下面挑几条做得到的 */
-function Talk({ row, n, me, them, picked }: { row: Row; n: number; me: Profile; them: Profile; picked: number[] }) {
+function Talk({ row, n, me, them, picked, offered }: { row: Row; n: number; me: Profile; them: Profile; picked: number[]; offered: number[] }) {
   const { t } = useI18n();
   const { habit, clash, cost, why } = row;
   const name = them.name;
@@ -280,6 +298,7 @@ function Talk({ row, n, me, them, picked }: { row: Row; n: number; me: Profile; 
             <button key={k} aria-pressed={picked.includes(k)} onClick={() => agree(them.id, habit, k)}>
               {picked.includes(k) && <Check />}
               {t(`deal.${habit}.${k}` as Key)}
+              {offered.includes(k) && <small>{t('with.offer.by', { name })}</small>}
             </button>
           ))}
         </div>
@@ -288,59 +307,87 @@ function Talk({ row, n, me, them, picked }: { row: Row; n: number; me: Profile; 
   );
 }
 
-/** 挑好的几条凑成一张约定，能整张发给对方 */
-function Rules({ me, them, talk, deal }: { me: Profile; them: Profile; talk: Row[]; deal: Deal }) {
+/**
+ * 两个人挑的凑成一张约定。对方寄来过，就一条条标出谁还没同意，能当场同意。
+ * 整张能发给对方：字后面跟着自己的房间链接，链接里带着挑好的这些，对方点开就看得到。
+ */
+function Rules({ me, them, talk, deal, offer }: { me: Profile; them: Profile; talk: Row[]; deal: Deal; offer?: Deal }) {
   const { t, lang } = useI18n();
-  const [copied, setCopied] = useState('');
-  const done = talk.filter((r) => deal[r.habit]);
-  const rows = done.map((r) => ({ habit: r.habit, what: t(`h.${r.habit}`), list: deal[r.habit]!.map((k) => t(`deal.${r.habit}.${k}` as Key)) }));
-  const colon = lang === 'zh' ? '：' : ': ';
-  const text = [
-    t('with.deal.title', { a: me.name, b: them.name }),
-    ...rows.map((r) => r.what + colon + r.list.join(lang === 'zh' ? '；' : '; ')),
-    planText(t, lang, [me, them]),
-  ]
-    .filter(Boolean)
-    .join('\n');
-  const sheet = typeof navigator !== 'undefined' && 'share' in navigator && matchMedia('(pointer: coarse)').matches;
+  const name = them.name;
+  const line = (h: Habit, k: number) => t(`deal.${h}.${k}` as Key);
+  const all = both(deal, offer ?? {});
+  const rows = talk.filter((r) => all[r.habit]).map((r) => r.habit);
+  const mine = rows.filter((h) => deal[h]);
+  const agreed = offer ? rows.filter((h) => deal[h]?.some((k) => offer[h]?.includes(k))) : mine;
+  const open = rows.flatMap((h) => all[h]!.filter((k) => !deal[h]?.includes(k)));
+  const same = !!offer && rows.every((h) => String(deal[h]) === String(offer[h]));
 
-  const send = async () => {
-    try {
-      if (sheet) return await navigator.share({ text });
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return;
-    }
-    // 复制不了也不要紧，字就在上面，能自己选中
-    await navigator.clipboard?.writeText(text).then(() => setCopied(text), () => undefined);
-  };
+  const share = useShare(me, {
+    offer: { to: them.id, deal },
+    words: (url) =>
+      [
+        t('with.deal.title', { a: me.name, b: name }),
+        ...mine.map((h) => t(`h.${h}`) + (lang === 'zh' ? '：' : ': ') + deal[h]!.map((k) => line(h, k)).join(lang === 'zh' ? '；' : '; ')),
+        planText(t, lang, [me, them]),
+        // 示例的人收不到，不用带链接
+        isSample(them.id) ? '' : t('with.deal.open', { link: url }),
+      ]
+        .filter(Boolean)
+        .join('\n'),
+  });
 
   return (
     <section className="s-rules">
-      <h2 className="sub">
+      <h2 className="sub" tabIndex={-1}>
         {t('with.deal')}
-        <small className="note">{t('with.deal.count', { n: done.length, all: talk.length })}</small>
+        <small className="note">{t(offer ? 'with.deal.both' : 'with.deal.count', { n: agreed.length, all: talk.length })}</small>
       </h2>
       {rows.length === 0 ? (
         <p className="note">{t('with.deal.none')}</p>
       ) : (
         <>
           <p className="plan" role="status">
-            {t('with.now', { n: match(me, them, (h) => done.some((r) => r.habit === h)).score })}
+            {same && `${t('with.offer.same', { name })}${lang === 'zh' ? '' : ' '}`}
+            {t('with.now', { n: match(me, them, (h) => rows.includes(h)).score })}
           </p>
           <dl className="rules">
-            {rows.map((r) => (
-              <div key={r.habit}>
-                <dt>{r.what}</dt>
-                {r.list.map((line) => (
-                  <dd key={line}>{line}</dd>
-                ))}
+            {rows.map((h) => (
+              <div key={h}>
+                <dt>{t(`h.${h}`)}</dt>
+                {all[h]!.map((k) => {
+                  const [i, they] = [deal[h]?.includes(k), offer?.[h]?.includes(k)];
+                  return (
+                    <dd key={k} data-open={!i}>
+                      <span>{line(h, k)}</span>
+                      {i && they && <Check aria-label={t('with.offer.both')} />}
+                      {i && offer && !they && <small className="note">{t('with.offer.wait', { name })}</small>}
+                      {!i && (
+                        <button className="yes" aria-label={`${t('with.offer.yes')}: ${line(h, k)}`} onClick={() => agree(them.id, h, k)}>
+                          {t('with.offer.yes')}
+                        </button>
+                      )}
+                    </dd>
+                  );
+                })}
               </div>
             ))}
           </dl>
-          <button className="pill" onClick={send}>
-            {copied === text ? <Check /> : sheet ? <Share /> : <Copy />}
-            <span aria-live="polite">{t(copied === text ? 'room.copied' : sheet ? 'with.deal.send' : 'with.deal.copy')}</span>
-          </button>
+          <div className="row">
+            {offer && open.length > 1 && (
+              <button className="pill" onClick={() => agreeAll(them.id, Object.fromEntries(rows.map((h) => [h, offer[h] ?? []])))}>
+                <Check />
+                {t('with.offer.all')}
+              </button>
+            )}
+            {mine.length > 0 && (
+              <button className={open.length > 1 ? 'text' : 'pill'} onClick={share.send}>
+                {share.copied ? <Check /> : share.sheet ? <Share /> : <Copy />}
+                <span aria-live="polite">{t(share.copied ? 'room.copied' : share.sheet ? 'with.deal.send' : 'with.deal.copy')}</span>
+              </button>
+            )}
+          </div>
+          {mine.length > 0 && !isSample(them.id) && <p className="note under">{t('with.deal.link', { name })}</p>}
+          {share.failed && <ByHand url={share.url} />}
         </>
       )}
     </section>

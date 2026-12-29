@@ -1,3 +1,4 @@
+import { Offer, readOffer, writeOffer } from './deal';
 import { HABITS, optionCount } from './habits';
 import { CURRENCIES, NAME_MAX, PAINT_COUNT, Profile, TEXT_MAX } from './profile';
 
@@ -9,8 +10,11 @@ import { CURRENCIES, NAME_MAX, PAINT_COUNT, Profile, TEXT_MAX } from './profile'
  *   │   │        └ 十二题，每题一位三十六进制：答案 × 3 + 在意程度
  *   │   └ id
  *   └ 格式版本。第 1 版没有最后那位「住几间」，已经发出去的链接照样认
+ *
+ * 发给某一个人时，后面还可以接一段 .约定（deal.ts）。它不算房间的一部分：
+ * 没有它的旧链接照样认，没更新的旧页面读到它也只是跳过。
  */
-const SHAPE = /([12])([0-9a-z]{5})([0-9a-e]{12})([0-9]{6,7})\.([0-9a-z]{0,5})\.([0-9a-z]{0,4})\.([\w-]*)/;
+const SHAPE = /([12])([0-9a-z]{5})([0-9a-e]{12})([0-9]{6,7})\.([0-9a-z]{0,5})\.([0-9a-z]{0,4})\.([\w-]*)(?:\.([0-9a-z]{5})([0-7]{12}))?/;
 
 const toB64 = (s: string) =>
   btoa(String.fromCharCode(...new TextEncoder().encode(s)))
@@ -82,7 +86,18 @@ export function decode(code: string): Profile | null {
 /** 从粘贴的一整段话里把房间找出来：微信里转发常常带着别的字 */
 export const findRoom = (text: string): Profile | null => findRooms(text)[0] ?? null;
 /** 群里的聊天记录整段粘进来，里面有几间就收几间 */
-export const findRooms = (text: string): Profile[] =>
-  [...text.matchAll(new RegExp(SHAPE, 'g'))].flatMap((m) => decode(m[0]) ?? []);
+export const findRooms = (text: string): Profile[] => findMail(text).map((m) => m.room);
 
-export const linkOf = (p: Profile, base: string) => `${base.split('#')[0]}#r=${encode(p)}`;
+/** 一条链接里的东西：一间房，可能还带着写给某个人的约定 */
+export interface Mail {
+  room: Profile;
+  offer?: Offer;
+}
+export const findMail = (text: string): Mail[] =>
+  [...text.matchAll(new RegExp(SHAPE, 'g'))].flatMap((m) => {
+    const room = decode(m[0]);
+    return room ? { room, offer: m[8] ? readOffer(m[8], m[9]) : undefined } : [];
+  });
+
+export const mailCode = ({ room, offer }: Mail) => encode(room) + (offer ? `.${writeOffer(offer)}` : '');
+export const linkOf = (p: Profile, base: string, offer?: Offer) => `${base.split('#')[0]}#r=${mailCode({ room: p, offer })}`;
