@@ -49,3 +49,9 @@ export const PAINTS: Paint[] = [
   { wall: '#41664f', floor: '#b78a5c', wood: '#bb8c5a', rug: '#eae8da', line: '#64896f', pop: '#ee9398', pop2: '#ecb84f' },
   { wall: '#a3c1d6', floor: '#cba679', wood: '#b88a5c', rug: '#f3f0e8', line: '#7ea3bd', pop: '#de5531', pop2: '#efbf45' },
 ];
+
+/** 写在这个颜色上的字用黑的还是白的：挑看得清的那个 */
+export const inkOn = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? PLAIN.black : PLAIN.paper;
+};

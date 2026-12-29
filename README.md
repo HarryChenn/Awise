@@ -82,6 +82,7 @@ src/room/      The 3D room (three.js)
   furnish.ts   The object behind each answer
   stuff.ts     Wood, cloth, plaster and cat fur, all computed in shaders
   Flat.tsx     The same room as a flat drawing, for when 3D can't load or isn't supported
+  own.ts       Your own room: one stage kept alive and moved between pages
   load.ts      Downloads the 3D part, and tries again if that fails
   stage.ts     Lighting, camera, soft shadows
   snap.ts      Draws covers for rooms people send you

@@ -8,6 +8,7 @@ import { LangSwitch, useI18n } from '../i18n';
 import type { Key } from '../i18n/dict';
 import { Flat } from '../room/Flat';
 import { ASPECT, pinOf, project, spotOf, ZOOM } from '../room/frame';
+import { can3D, hasKit } from '../room/load';
 import { PAINTS } from '../room/paints';
 import { useCover } from '../room/snap';
 import type { Look } from '../room/stage';
@@ -59,13 +60,29 @@ export function Nav({ at, home = true }: { at?: 'room' | 'people'; home?: boolea
   );
 }
 
+/**
+ * 照片还没好时垫着的平面版。先虚着，照片一到就清楚了，看着是一张图慢慢对上焦，不是从卡通变成真的。
+ * 等了六秒，3D 部分还没下来，或者这个浏览器画不了：就用它，画清楚。已经下来了、只是机器慢，就接着等，免得清楚了一下又换掉。
+ */
+export function Wait({ look, style }: { look: Look; style?: CSSProperties }) {
+  const [soft, setSoft] = useState(can3D);
+  useEffect(() => {
+    let timer = setTimeout(() => {
+      if (hasKit()) timer = setTimeout(() => setSoft(false), 14000);
+      else setSoft(false);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, []);
+  return <Flat look={look} style={style} soft={soft} />;
+}
+
 /** 一间房的照片。没画好、画不出来、图没下下来，都有平面版垫着 */
 export function Room({ look, children }: { look: Look; children?: ReactNode }) {
   const url = useCover(look);
   const [bad, setBad] = useState('');
   return (
     <div className="room" style={{ '--wall': PAINTS[look.paint].wall } as CSSProperties}>
-      {(!isSample(look.id) || bad === url) && <Flat look={look} />}
+      {(!isSample(look.id) || bad === url) && <Wait look={look} />}
       {url && bad !== url && <img src={url} alt="" draggable={false} onError={() => setBad(url)} />}
       {children}
     </div>
@@ -119,7 +136,7 @@ export function Peek({ look, habit, answer }: { look: Look; habit: Habit; answer
   const style = { width: `${z * 100}%`, left: off(left), top: off(top) };
   return (
     <span className="peek" style={{ '--wall': PAINTS[look.paint].wall } as CSSProperties}>
-      {(!isSample(look.id) || bad === url) && <Flat look={look} style={style} />}
+      {(!isSample(look.id) || bad === url) && <Wait look={look} style={style} />}
       {url && bad !== url && <img src={url} alt="" draggable={false} style={style} onError={() => setBad(url)} />}
     </span>
   );

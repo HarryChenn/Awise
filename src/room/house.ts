@@ -96,6 +96,7 @@ const front = (w: number, h: number, m: THREE.Material, pull: THREE.Material, si
     side ? put(pill(0.006, 0.12, pull), [side * (w / 2 - 0.035), h / 2 - 0.12, 0.024]) : put(pill(0.006, 0.12, pull), [0, h / 2 - 0.045, 0.024], [0, 0, Math.PI / 2]),
   );
 
+/** kind 是四种摆设里的哪一种，见 profile.ts 的 kindOf */
 export function basics(p: Paint, seed: number) {
   const g = new THREE.Group();
   const oak = wood(p.wood);
@@ -111,7 +112,7 @@ export function basics(p: Paint, seed: number) {
     put(box(1.34, 0.2, 0.035, oak, 0.01), [BED, 0.27, foot]),
     ...[-1, 1].map((s) => put(box(0.06, 0.3, 0.06, oak, 0.01), [BED + s * 0.63, 0.15, foot - 0.02])),
     put(box(1.26, 0.24, 1.92, white, 0.07), [BED, 0.42, -0.43]),
-    put(drape(0.6, -0.72, foot - 0.03, 0.06, 0.25, cloth('#d4c9b6'), 3 + (seed % 5)), [BED, 0.6, 0]),
+    put(drape(0.6, -0.72, foot - 0.03, 0.06, 0.25, cloth('#d4c9b6'), 3 + seed), [BED, 0.6, 0]),
     // 翻下来的被头
     put(box(1.29, 0.05, 0.3, white, 0.024), [BED, 0.6, -0.72], [0.02, 0, 0]),
     ...[-1, 1].map((s) => put(box(0.03, 0.17, 0.3, white, 0.014), [BED + s * 0.655, 0.53, -0.72])),

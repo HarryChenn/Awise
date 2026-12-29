@@ -1,72 +1,68 @@
-import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
-import { Flat } from '../room/Flat';
-import { ASPECT } from '../room/frame';
-import { loadStage } from '../room/load';
+import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { doorNumber } from '../engine/profile';
+import { PLATE, project } from '../room/frame';
+import { isReady, listen, seat, warm, wear } from '../room/own';
 import { PAINTS } from '../room/paints';
-import type { Look, Stage } from '../room/stage';
+import { photo } from '../room/snap';
+import type { Look } from '../room/stage';
+import { Wait } from './bits';
 
-/** 会动的那间房：答一题，添一样东西。3D 没画好之前、画不了的时候，是平面的那张 */
+/** 会动的那间房：答一题，添一样东西。3D 没画好之前是一张画好的照片；没有照片，或者画不了 3D，是平面的那张 */
 export function LiveRoom({ look, children }: { look: Look; children?: ReactNode }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const stage = useRef<Stage | null>(null);
+  const box = useRef<HTMLSpanElement>(null);
   const last = useRef(look);
-  const [ready, setReady] = useState(false);
-  // 手机切到后台，系统可能把画布收走。收走了就换一块新的重画
-  const [round, setRound] = useState(0);
   last.current = look;
+  const ready = useSyncExternalStore(listen, isReady, () => false);
+  const [bad, setBad] = useState('');
 
-  useEffect(() => {
-    let gone = false;
-    let watch: ResizeObserver | undefined;
-    const el = canvas.current;
-    const lost = () => {
-      const again = () => {
-        if (document.hidden) return;
-        document.removeEventListener('visibilitychange', again);
-        if (gone || round > 4) return;
-        setReady(false);
-        setRound((n) => n + 1);
-      };
-      document.addEventListener('visibilitychange', again);
-      again();
-    };
-    el?.addEventListener('webglcontextlost', lost);
-    (async () => {
-      const { Stage, fontReady } = await loadStage();
-      await fontReady();
-      if (gone || !el) return;
-      const s = (stage.current = new Stage(el));
-      const fit = () => {
-        const w = Math.round(Math.min(el.clientWidth * Math.min(devicePixelRatio, 2), 1400));
-        if (w > 0) s.size(w, Math.round(w / ASPECT));
-      };
-      fit();
-      watch = new ResizeObserver(fit);
-      watch.observe(el);
-      s.show(last.current, false);
-      s.start(() => !gone && setReady(true));
-    })().catch(() => {
-      // 画不了 3D：留着平面的那张，答一题也添一样东西
-    });
-    return () => {
-      gone = true;
-      el?.removeEventListener('webglcontextlost', lost);
-      watch?.disconnect();
-      stage.current?.dispose();
-      stage.current = null;
-    };
-  }, [round]);
+  useLayoutEffect(() => seat(box.current!, last.current), []);
 
   const key = `${look.id}/${look.paint}/${look.answers.join()}/${look.weights.join()}`;
-  useEffect(() => {
-    stage.current?.show(last.current, !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  }, [key]);
+  useEffect(() => wear(last.current, !matchMedia('(prefers-reduced-motion: reduce)').matches), [key]);
 
+  const url = photo(look);
+  const { left, top } = project(PLATE);
+  // 字高 0.11 米，换成房间宽度的百分之几
+  const tall = project([PLATE[0] + 0.11, PLATE[1], PLATE[2]]).left - left;
   return (
     <div className="room live" data-ready={ready} style={{ '--wall': PAINTS[look.paint].wall } as CSSProperties}>
-      <Flat look={look} />
-      <canvas key={round} ref={canvas} />
+      <Wait look={look} />
+      {url && bad !== url && (
+        <>
+          <img src={url} alt="" draggable={false} decoding="sync" onError={() => setBad(url)} />
+          {/* 空房间的照片大家共用，门牌是各人的 */}
+          {look.answers.every((a) => a < 0) && (
+            <b className="plate" aria-hidden="true" style={{ left: `${left}%`, top: `${top}%`, fontSize: `${tall}cqw` }}>
+              {doorNumber(look.id)}
+            </b>
+          )}
+        </>
+      )}
+      <span className="screen" ref={box} />
       {children}
     </div>
   );
+}
+
+/** 这一页的下一步多半是去布置：等这一页自己的图都到了，就在后面把房间画好 */
+export function useWarm(look: Look, go = true) {
+  const last = useRef(look);
+  last.current = look;
+  useEffect(() => {
+    if (!go) return;
+    let leave: (() => void) | undefined;
+    let timer = 0;
+    const soon = () => {
+      timer = window.setTimeout(() => {
+        leave = warm(last.current, innerWidth > 820 ? (document.querySelector('.tower')?.clientWidth ?? innerWidth / 2) : innerWidth);
+      }, 250);
+    };
+    if (document.readyState === 'complete') soon();
+    else addEventListener('load', soon, { once: true });
+    return () => {
+      removeEventListener('load', soon);
+      clearTimeout(timer);
+      leave?.();
+    };
+  }, [go]);
 }

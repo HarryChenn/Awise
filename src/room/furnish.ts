@@ -3,7 +3,7 @@ import type { Habit } from '../engine/habits';
 import { AJAR, ALARMS, BED, CLEAR, COUNTER, CURTAINS, DESK, DESKTOP, DOOR, DOORWAY, H, HIGH, HOURS, LOW, MID, NEST, NIGHT, PET_SIGN, SEATS, SMOKE_SIGN, TABLE, TUNES, WINDOW } from './frame';
 import { BACK } from './house';
 import { ball, blade, box, clay, crumple, curtain, cushion, cut, cyl, drawn, drum, furry, group, laid, mesh, pill, plane, printed, put, ring, rope, sheet, tablet, turned } from './kit';
-import { COATS, Paint, PLAIN as C, RED } from './paints';
+import { COATS, inkOn, Paint, PLAIN as C, RED } from './paints';
 import { rng } from './seed';
 import { cloth, glass, glow, leafy, mat, wood } from './stuff';
 
@@ -506,7 +506,7 @@ const shh = (p: Paint) => {
   const art = drawn(640, 880, (c) => {
     c.fillStyle = p.pop2;
     c.fillRect(0, 0, 640, 880);
-    c.fillStyle = C.black;
+    c.fillStyle = inkOn(p.pop2);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.font = '700 330px "Door Face", sans-serif';

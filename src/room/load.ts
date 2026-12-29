@@ -7,6 +7,7 @@ type Kit = typeof import('./stage');
 let able: boolean | undefined;
 /** 这个浏览器画不画得了 3D。画不了就不必下载 */
 export function can3D(): boolean {
+  if (typeof document === 'undefined') return false;
   if (able === undefined) {
     const gl = document.createElement('canvas').getContext('webgl2');
     able = !!gl;
@@ -46,4 +47,7 @@ async function fetchKit(): Promise<Kit> {
 }
 
 let kit: Promise<Kit> | undefined;
-export const loadStage = (): Promise<Kit> => (can3D() ? (kit ??= fetchKit()) : Promise.reject(new Error('这个浏览器没有 WebGL')));
+let arrived = false;
+/** 3D 部分下好了没有 */
+export const hasKit = () => arrived;
+export const loadStage = (): Promise<Kit> => (can3D() ? (kit ??= fetchKit().finally(() => (arrived = true))) : Promise.reject(new Error('这个浏览器没有 WebGL')));

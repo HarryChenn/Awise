@@ -18,6 +18,8 @@ export const DOORWAY = 1.4;
 
 /** 门洞、窗洞在后墙上的位置：[左, 右, 下, 上] */
 export const DOOR = [DOORWAY - 0.42, DOORWAY + 0.42, 0, 2.06] as const;
+/** 关着的门上，门牌的正中 */
+export const PLATE: [number, number, number] = [DOORWAY, 1.62, -1.42];
 export const WINDOW = [BED - 0.5, BED + 0.5, 1.12, 2.44] as const;
 export const LAMP: [number, number, number] = [MID, 2.7, 0.25];
 /** 灶台面、上下两层架子有多高 */

@@ -5,12 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { HABITS, optionCount } from '../src/engine/habits';
 import { encode } from '../src/engine/link';
-import { blank, PAINT_COUNT, Profile } from '../src/engine/profile';
+import { blank, doorNumber, kindOf, PAINT_COUNT, Profile } from '../src/engine/profile';
 import { en, Key, zh } from '../src/i18n/dict';
 import { traits } from '../src/engine/traits';
 import { I18nProvider, translate } from '../src/i18n';
 import { BOARD, D, H, project, spotOf, W } from '../src/room/frame';
-import { PAINTS } from '../src/room/paints';
+import { inkOn, PAINTS } from '../src/room/paints';
+import { photo } from '../src/room/snap';
 import { DOOR, LETTERS, ROOM } from '../src/ui/logo';
 import { LAST, parseRoute, PICK } from '../src/route';
 
@@ -67,6 +68,26 @@ describe('文案', () => {
 });
 
 describe('房间', () => {
+  it('海报上的字跟底色分得开', () => {
+    const light = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    for (const { pop2 } of PAINTS) {
+      const [hi, lo] = [light(pop2), light(inkOn(pop2))].sort((a, b) => b - a);
+      expect((hi + 0.05) / (lo + 0.05), pop2).toBeGreaterThan(4);
+    }
+  });
+
+  it('空房间预先画好的照片：四种摆设各有一张，门牌空着', () => {
+    const kinds = ['-0', '-1', '-2', '-3'].map(kindOf);
+    expect([...kinds].sort()).toEqual([0, 1, 2, 3]);
+    for (const k of kinds) expect(readFileSync(`public/empty/${k}.webp`).length).toBeGreaterThan(5000);
+    expect(doorNumber('-0')).toBe('');
+    // 没动过的房间用得上；挑了墙漆、答了题就用不上了
+    const me = blank();
+    expect(photo(me)).toMatch(/empty\/[0-3]\.webp$/);
+    expect(photo({ ...me, paint: 1 })).toBeNull();
+    expect(photo({ ...me, answers: me.answers.map((a, i) => (i ? a : 2)) })).toBeNull();
+  });
+
   it('墙漆个数对得上；每件事摆的地方都在画面里', () => {
     expect(PAINTS).toHaveLength(PAINT_COUNT);
     const spots = HABITS.flatMap((h) => Array.from({ length: optionCount(h) }, (_, a) => [`${h} ${a}`, spotOf(h, a)] as const));

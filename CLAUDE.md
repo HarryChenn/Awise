@@ -2,7 +2,7 @@
 - 进度与规划：`docs/ROADMAP.md`（先读它，做完一项就更新）。
 - 用户 2026-12-28 要求：照 PlaVin 的做法，每 5 小时自己找错、接着优化。由“Awise：每 5 小时接着优化”这个定时任务叫醒。待办在 `docs/ROADMAP.md` 的“正在做”，做完就自己截图挑毛病、补新的。
 - 分支：`main` 就是线上的版本，合并进去就自动发布。改动都在功能分支上做（`feat/…`、`fix/…`，从最新的 `origin/main` 开出来），本机单测、构建、冒烟都过、推上去 Actions 也绿了，再 `git merge --no-ff` 到 `main` 推送，然后删掉自己开的功能分支。不直接在 `main` 上改，不强推，不改写已经推上去的历史。`patch-1` 到 `patch-12` 是用户 2022 年的旧分支，别动。
-- `npm run dev` 开发；`npm test` 单元和界面测试；`npm run build` 类型检查加构建；`npm run smoke` 浏览器冒烟（先 build，截图写到 `$SMOKE_OUT`）。冒烟有八条，分两个进程同时跑一分半左右：`npm run smoke -- 流程` 和 `npm run smoke -- 断网 来回 电脑 手机 平面 重下 影子`。
+- `npm run dev` 开发；`npm test` 单元和界面测试；`npm run build` 类型检查加构建；`npm run smoke` 浏览器冒烟（先 build，截图写到 `$SMOKE_OUT`）。冒烟有九条，分两个进程同时跑一分半左右：`npm run smoke -- 流程 进门` 和 `npm run smoke -- 断网 来回 电脑 手机 平面 重下 影子`。
 - 不许为了过测试去删、跳过或放宽测试。
 - 与用户用中文沟通。界面中英双语，文案在 `src/i18n/dict.ts`，以英文那份为准，两边的键和占位符要一致；写得直白，不说空话。代码注释用中文。README 以英文为主，`README.zh-CN.md` 跟着改。
 - 纯前端，没有服务器：房间编码在链接的 `#r=` 里（`src/engine/link.ts`），别的都存在本机。发出去的旧链接必须一直能打开，改格式就升版本号，旧版照样认。
@@ -16,12 +16,13 @@
   - 只有墙是主人选的颜色。布和搪瓷用 `pop`、`pop2`，只给答案用。颜色都在 `src/room/paints.ts`，不在别处配墙和布的颜色。
   - 材质写在 `src/room/stuff.ts`，木纹、布、墙面、猫毛都在着色器里现算，不带图片；造型工具在 `kit.ts`，房子和家具在 `house.ts`，十二件事在 `furnish.ts`。
   - 影子不许先硬后软（用户 2026-12-28 提的）：没磨匀的画面不给人看，做法写在 `src/room/stage.ts` 的“累积”那段。
+  - 房间第一次露面就得是成品（用户 2026-12-29 提的：点进布置页先看到平面图、再变成有材质的，像在加载材质）。自己的房间全站只有一台舞台，首页就先画好，换页时搬过去不重画（`src/room/own.ts`）；来不及就先放预先画好的照片（`public/empty`）；都没有才用平面版，而且先虚着。
   - 东西对着三条竖线摆（`frame.ts` 的 `BED`、`MID`、`DOORWAY`）。宁可少而大，不要小而碎。
   - 细零件的面数按大小给（`kit.ts` 的 `round`）。改完用没有显卡的机器量一下每帧多久，别比改之前慢太多。
 - 别人的房间里点一样东西，要写得出它说的是哪件事、怎么答的（`bits.tsx` 的 `Tags`）。还没布置的人看别人时，答案不主动摊开，免得跟着选。
 - 房间有两份画法：3D 的 `src/room/furnish.ts`，平面的 `src/room/Flat.tsx`（3D 没下完、下不来、浏览器画不了时用）。改了哪个答案的摆设，两份都改；位置、钟点、门开多大这些共用的数写在 `frame.ts`、`paints.ts`。
 - 这些是脚本生成的，不手改：
-  - `public/covers/*.webp`：`npm run covers`。改了 `src/room` 或 `src/engine/samples.ts` 要重跑，约两分钟。
+  - `public/covers/*.webp`、`public/empty/*.webp`：`npm run covers`。改了 `src/room` 或 `src/engine/samples.ts` 要重跑，约两分钟。
   - `public/share.jpg`：`npm run share`；标志和图标：`npm run logo`。
   - `src/fonts/sc.css`、`src/fonts/*.woff2`：`python3 tools/font.py`（要 `pip install fonttools brotli`）。文案添了新字要重跑，`tests/font.test.ts` 会提醒。
 - `legacy-ios/` 是 2022 年的 Swift 原版，留着，不改。

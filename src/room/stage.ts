@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Habit, HABITS, lineCount } from '../engine/habits';
-import { doorNumber } from '../engine/profile';
+import { doorNumber, kindOf } from '../engine/profile';
 import { BOARD, D, EYE, H, LAMP, PLACE, W, WINDOW } from './frame';
 import { FURNISH } from './furnish';
 import { basics, board, pendant, shell } from './house';
@@ -144,28 +144,8 @@ const sphere = (u: number, v: number) => {
   const r = Math.sqrt(1 - z * z);
   return new THREE.Vector3(Math.cos(v * Math.PI * 2) * r, Math.sin(v * Math.PI * 2) * r, z);
 };
-/** 一束光照在朝着上下左右前后的六个面上各有多亮。面朝 ±x 的是 (|x| ± x) / 2，所以记两样：绝对值的一半、本身的一半 */
-const gather = (c: Float64Array, way: THREE.Vector3, tone: THREE.Color, power: number) => {
-  [way.x, way.y, way.z].forEach((w, k) =>
-    [tone.r, tone.g, tone.b].forEach((t, n) => {
-      c[k * 3 + n] += (Math.abs(w) / 2) * t * power;
-      c[9 + k * 3 + n] += (w / 2) * t * power;
-    }),
-  );
-};
-/** 上面那六个面的亮度，换成 three 的球谐系数。几个常数是它着色器里 shGetIrradianceAt 的 */
-const spread = (c: Float64Array, to: THREE.Vector3[]) => {
-  for (let n = 0; n < 3; n++) {
-    const [x, y, z] = [c[n], c[3 + n], c[6 + n]];
-    const high = (z - (x + y) / 2) / 0.743125;
-    to[0].setComponent(n, ((x + y) / 2 + 0.247708 * high) / 0.886227);
-    to[1].setComponent(n, c[12 + n] / 1.023328);
-    to[2].setComponent(n, c[15 + n] / 1.023328);
-    to[3].setComponent(n, c[9 + n] / 1.023328);
-    to[6].setComponent(n, high);
-    to[8].setComponent(n, (x - y) / 2 / 0.429043);
-  }
-};
+/** 存一张画用的。取点时带过渡，放大缩小了也不起毛边 */
+const layer = (w: number, h: number) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
 
 interface Slot {
   answer: number;
@@ -194,8 +174,8 @@ export class Stage {
   private sky = new THREE.SpotLight('#fff', 1, 0, 1.25, 1, 2);
   /** 墙和地板弹回来的颜色 */
   private tint = { wall: new THREE.Color(), floor: new THREE.Color() };
-  /** 每一帧的补光只从一个方向来。它补上「转满一圈该有的」减去「这一帧的」，没被挡住的墙每一帧都一样亮，只有影子在变匀 */
-  private rest = new THREE.LightProbe();
+  /** 动的那一帧只画一遍，来不及让补光转满一圈，用这两盏没有影子的顶：一盏管上下，一盏管前后 */
+  private rest = [new THREE.HemisphereLight(), new THREE.HemisphereLight()];
   private lamp = new THREE.PointLight('#fff', 0, 0, 1);
   private view = outside();
   private slots = new Map<Habit | 'board', Slot>();
@@ -277,8 +257,7 @@ export class Stage {
     const rt = (o: THREE.RenderTargetOptions) => new THREE.WebGLRenderTarget(4, 4, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, ...o });
     this.shot = rt({ type: THREE.HalfFloatType, samples: 4 });
     this.sum = [rt({ type, depthBuffer: false }), rt({ type, depthBuffer: false })];
-    const plain = () => rt({ type: THREE.HalfFloatType, depthBuffer: false });
-    [this.old, this.was, this.seen] = [plain(), plain(), plain()];
+    [this.old, this.was, this.seen] = [layer(4, 4), layer(4, 4), layer(4, 4)];
 
     const pm = new THREE.PMREMGenerator(gl);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -304,7 +283,8 @@ export class Stage {
     this.lamp.shadow.mapSize.set(512, 512);
     this.lamp.shadow.normalBias = 0.03;
     this.lamp.shadow.camera.near = 0.3;
-    this.scene.add(this.sky, this.sky.target, this.lamp, this.rest);
+    this.scene.add(this.sky, this.sky.target, this.lamp, ...this.rest);
+    this.rest[1].position.set(0, 0, 1);
 
     const town = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), this.view);
     town.position.set((WINDOW[0] + WINDOW[1]) / 2 - 0.12, 1.92, -D / 2 - 1.0);
@@ -327,12 +307,52 @@ export class Stage {
 
   size(w: number, h: number) {
     if (w === this.shot.width && h === this.shot.height) return;
+    // 屏幕上已经有画了：先把它拉到新的大小顶着，按新的大小磨匀了再淡过去，不露出没磨匀的
+    const shown = this.live && (this.hasOld || this.fresh > 0);
+    if (shown && !this.held) this.blend(this.seen, this.sum[0], this.eased(), this.old);
+    if (shown) this.old = this.scaled(this.old, w, h);
+    if (shown && this.held) this.was = this.scaled(this.was, w, h);
     this.gl.setPixelRatio(1);
     this.gl.setSize(w, h, false);
     // 拍照的那台不用后面三张，省点显存
     for (const t of [this.shot, ...this.sum, ...(this.live ? [this.old, this.was, this.seen] : [])]) t.setSize(w, h);
-    this.hasOld = this.held = false;
+    if (shown && !this.held) {
+      this.pose(this.at);
+      this.render(0);
+      this.blend(this.shot, this.shot, 1, this.was);
+    }
+    if (shown) this.blend(this.old, this.old, 1, null);
+    this.hasOld = this.held = shown;
     this.wake();
+  }
+
+  private scaled(t: THREE.WebGLRenderTarget, w: number, h: number) {
+    const to = layer(w, h);
+    this.blend(t, t, 1, to);
+    t.dispose();
+    return to;
+  }
+
+  private eased() {
+    return this.fresh * this.fresh * (3 - 2 * this.fresh);
+  }
+
+  /** 把现在这张再往屏幕上画一遍 */
+  paint() {
+    if (this.live && this.count && (this.hasOld || this.fresh > 0)) this.blend(this.seen, this.sum[0], this.eased(), null);
+  }
+
+  /** 着色器让显卡驱动在旁边编好，别等第一帧才编，那会卡住页面 */
+  async compile() {
+    this.light(1);
+    this.gl.setRenderTarget(this.shot);
+    await this.gl.compileAsync(this.scene, this.cam);
+    // 有的浏览器不会在旁边编，头一次用到才编：那就一个一个来，中间让页面喘口气
+    for (const p of [...(this.gl.info.programs ?? [])]) {
+      await pause();
+      if (this.dead) return;
+      p.getUniforms();
+    }
   }
 
   /** 换成这间房。animate 时只有改了的那几样会动 */
@@ -347,6 +367,7 @@ export class Stage {
     this.lamp.color.set('#ffd2a0');
 
     const number = doorNumber(look.id);
+    const kind = kindOf(look.id);
     const seed = [...look.id].reduce((s, c) => s + c.charCodeAt(0), 0);
     // 东西的颜色都跟着墙走，换了墙漆也得全部重做
     const other = this.look?.id !== look.id || this.look.paint !== look.paint;
@@ -355,7 +376,7 @@ export class Stage {
       this.shade = new THREE.MeshStandardMaterial({ color: '#f6f0e4', emissive: '#ffd9a0', roughness: 0.9 });
       this.scene.remove(this.house);
       drop(this.house);
-      this.house = new THREE.Group().add(shell(p), basics(p, seed), pendant(this.shade));
+      this.house = new THREE.Group().add(shell(p), basics(p, kind), pendant(this.shade));
       // 四面八方来的光不被墙挡：墙自己就是光从那儿弹回来的地方。只有家具挡得住，东西底下、缝里才暗
       this.house.traverse((o) => {
         if (o.userData.wall) o.onBeforeShadow = (_gl, self, _cam, eye) => void (eye === this.fill.shadow.camera && self.modelViewMatrix.makeScale(0, 0, 0));
@@ -370,7 +391,7 @@ export class Stage {
         drop(pinned.root);
       }
       const root = new THREE.Group();
-      const pop = new THREE.Group().add(board(p, red, seed));
+      const pop = new THREE.Group().add(board(p, red, kind));
       this.scene.add(root.add(pop));
       this.slots.set('board', { answer: red, root, pop, start: move && !other ? t : -1 });
     }
@@ -470,15 +491,30 @@ export class Stage {
     const way = i ? sphere(u, v) : new THREE.Vector3(-0.17, 0.48, 0.86);
     this.around(way, this.fill.color).multiply(m.fill);
     // 动的那一帧影子没法软，所以只留一点点，其余全靠 rest
-    this.fill.intensity = m.fillPower * (i ? 1 : 0.12);
-    const c = new Float64Array(18);
-    gather(c, way, this.fill.color, -this.fill.intensity);
-    const tone = new THREE.Color();
-    for (let k = 0; k < 160; k++) {
-      const w = sphere((k + 0.5) / 160, (k * 0.618034) % 1);
-      gather(c, w, this.around(w, tone).multiply(m.fill), m.fillPower / 160);
+    this.fill.intensity = m.fillPower * (i ? 1 : 0.06);
+    const [upDown, frontBack] = this.rest;
+    upDown.intensity = frontBack.intensity = i ? 0 : 1;
+    if (!i) {
+      // 转满一圈，平均照到一个面上有多亮（all），朝上、朝前的面比平均亮多少（up、front）
+      const [all, up, front, tone] = [0, 0, 0, 0].map(() => new THREE.Color(0, 0, 0));
+      const add = (to: THREE.Color, k: number) => to.setRGB(to.r + tone.r * k, to.g + tone.g * k, to.b + tone.b * k);
+      const take = (w: THREE.Vector3, power: number) => {
+        add(all, ((Math.abs(w.x) + Math.abs(w.y) + Math.abs(w.z)) / 6) * power);
+        add(up, (w.y / 2) * power);
+        add(front, (w.z / 2) * power);
+      };
+      for (let k = 0; k < 160; k++) {
+        const w = sphere((k + 0.5) / 160, (k * 0.618034) % 1);
+        this.around(w, tone).multiply(m.fill);
+        take(w, m.fillPower / 160);
+      }
+      tone.copy(this.fill.color);
+      take(way, -this.fill.intensity);
+      upDown.color.copy(all).add(up);
+      upDown.groundColor.copy(all).sub(up);
+      frontBack.color.copy(front);
+      frontBack.groundColor.setRGB(-front.r, -front.g, -front.b);
     }
-    spread(c, this.rest.sh.coefficients);
     this.fill.position.copy(this.fill.target.position).add(way.multiplyScalar(8));
 
     this.sky.color.copy(m.sky);
@@ -541,7 +577,7 @@ export class Stage {
   private hold() {
     if (!this.live || !this.look || !this.at || this.held) return;
     if (this.hasOld || this.fresh > 0) {
-      this.blend(this.seen, this.sum[0], this.fresh * this.fresh * (3 - 2 * this.fresh), this.old);
+      this.blend(this.seen, this.sum[0], this.eased(), this.old);
       this.pose(this.at);
       this.render(0);
       this.blend(this.shot, this.shot, 1, this.was);
@@ -573,7 +609,7 @@ export class Stage {
       // 还没亮出来过，前面没有东西可淡
       if (this.count > this.samples && this.onReady) this.fresh = 1;
     } else this.fresh = Math.min(1, Math.max(this.fresh, (t - this.done) / FADE_MS));
-    this.blend(this.seen, this.sum[0], this.fresh * this.fresh * (3 - 2 * this.fresh), null);
+    this.blend(this.seen, this.sum[0], this.eased(), null);
     return this.fresh < 1;
   }
 
@@ -603,9 +639,9 @@ export class Stage {
         this.raf = requestAnimationFrame(loop);
         return;
       }
-      // 连着几帧都慢：老手机，或者没有显卡。影子粗一点，总共只磨两秒来钟
+      // 连着几帧都慢：老手机，或者没有显卡。少磨几帧，总共四秒来钟。磨的时候屏幕上一直有画，不用赶
       if (last) this.slow = t - last > 45 ? this.slow + 1 : 0;
-      if (this.slow === 3 && this.count <= this.samples) this.samples = Math.max(8, Math.min(this.samples, Math.round(2000 / (t - last))));
+      if (this.slow === 3 && this.count <= this.samples) this.samples = Math.max(8, Math.min(this.samples, Math.round(4500 / (t - last))));
       last = t;
       const more = this.step(t);
       this.mark();
@@ -616,6 +652,7 @@ export class Stage {
         this.onReady = undefined;
       }
       if (more) this.raf = requestAnimationFrame(loop);
+      else this.onRest?.();
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -624,25 +661,45 @@ export class Stage {
   private slow = 0;
   private since = 0;
   private onReady?: () => void;
-  /** 开始自己刷新；拍照用的那台不开。影子磨匀了、能给人看了，叫一声 onReady */
-  start(onReady: () => void) {
+  private onRest?: () => void;
+  /** 开始自己刷新；拍照用的那台不开。影子磨匀了、能给人看了，叫一声 onReady；每回停下来叫一声 onRest，这时画布上的画还能取走 */
+  start(onReady: () => void, onRest?: () => void) {
+    if (this.dead) return;
     this.live = true;
     this.onReady = onReady;
+    this.onRest = onRest;
     for (const t of [this.old, this.was, this.seen]) t.setSize(this.shot.width, this.shot.height);
     this.wake();
   }
 
-  /** 一口气画完，拿来拍照。每画几帧让出一次，不卡住页面。limit 是最多画几毫秒，慢的机器影子粗一点 */
+  /** 一口气画完，拿来拍照。每画几帧让出一次，不卡住页面。limit 是最多画几毫秒：慢的机器画小一点，影子粗一点 */
   async still(look: Look, limit = Infinity): Promise<Blob | null> {
     this.show(look, false);
     this.pose(performance.now());
-    this.count = 1;
-    const t0 = performance.now();
-    while (this.count <= this.samples && (this.count < 12 || performance.now() - t0 < limit)) {
-      for (let k = 0; k < 4; k++) this.grind();
+    await this.compile();
+    if (this.dead) return null;
+    let t0 = performance.now();
+    const some = async (n: number) => {
+      for (let k = 0; k < n; k++) this.grind();
       this.mark();
-      do await new Promise((r) => setTimeout(r));
+      do await pause();
       while (!this.dead && this.pending());
+    };
+    this.count = 1;
+    let batch = 4;
+    if (limit < Infinity) {
+      // 先画一帧掐个表
+      await some(1);
+      if (this.dead) return null;
+      if (performance.now() - t0 > 250) {
+        batch = 1;
+        this.size(Math.round(this.shot.width * 0.7), Math.round(this.shot.height * 0.7));
+        this.count = 1;
+        t0 = performance.now();
+      }
+    }
+    while (this.count <= this.samples && (this.count <= 8 || performance.now() - t0 < limit)) {
+      await some(batch);
       if (this.dead) return null;
     }
     // 画完当场取图：画布的内容过了这一拍就没了
@@ -658,6 +715,9 @@ export class Stage {
     this.gl.forceContextLoss();
   }
 }
+
+/** 让页面先干别的 */
+export const pause = () => new Promise<void>((r) => setTimeout(r));
 
 /** 字要先到，门牌和闹钟才印得上 */
 export const fontReady = () =>
