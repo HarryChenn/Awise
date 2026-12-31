@@ -8,7 +8,7 @@ import { encode } from '../src/engine/link';
 import { blank, doorNumber, kindOf, PAINT_COUNT, Profile } from '../src/engine/profile';
 import { en, Key, zh } from '../src/i18n/dict';
 import { traits } from '../src/engine/traits';
-import { I18nProvider, translate } from '../src/i18n';
+import { detectLang, I18nProvider, translate } from '../src/i18n';
 import { BOARD, D, H, project, spotOf, W } from '../src/room/frame';
 import { inkOn, PAINTS } from '../src/room/paints';
 import { photo } from '../src/room/snap';
@@ -374,6 +374,16 @@ it('另一个标签页收到的房间不会被这一页盖掉；冒充示例编�
   expect(JSON.parse(box.get('awise-people')!)).toEqual([encode(bob)]);
   store.addPerson(ann({ id: 'smp01' }));
   expect(store.get().people.map((p) => p.id)).toEqual(['bobbb']);
+  vi.unstubAllGlobals();
+});
+
+it('第一次打开是英文，浏览器是中文也一样；自己选过的照旧', () => {
+  vi.stubGlobal('navigator', { language: 'zh-CN' });
+  box.clear();
+  expect(detectLang()).toBe('en');
+  box.set('awise-lang', 'zh');
+  expect(detectLang()).toBe('zh');
+  box.clear();
   vi.unstubAllGlobals();
 });
 
