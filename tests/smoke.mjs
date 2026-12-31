@@ -19,11 +19,12 @@ const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swif
 const browsers = [];
 const errors = [];
 
-/** flags 换一套浏览器参数；known 是这条线自己弄出来的报错，不算 */
-async function open(size, locale = 'zh-CN', { flags = args, known = /^$/, ...more } = {}) {
+/** 浏览器都是中文的，网站第一次打开还是英文；lang 是 zh 就当这个人以前自己选过中文。flags 换一套浏览器参数；known 是这条线自己弄出来的报错，不算 */
+async function open(size, lang = 'zh', { flags = args, known = /^$/, ...more } = {}) {
   const browser = await chromium.launch({ args: flags });
   browsers.push(browser);
-  const ctx = await browser.newContext({ viewport: size, locale, permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce', ...more });
+  const ctx = await browser.newContext({ viewport: size, locale: 'zh-CN', permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce', ...more });
+  if (lang === 'zh') await ctx.addInitScript(() => localStorage.getItem('awise-lang') ?? localStorage.setItem('awise-lang', 'zh'));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !known.test(m.text()) && errors.push(`${m.text()} ${m.location().url}`));
@@ -152,8 +153,8 @@ const visit = async (link) => {
   await b.getByText('没认出来').waitFor();
 };
 
-const look = async (size, tag, locale) => {
-  const page = await open(size, locale);
+const look = async (size, tag, lang) => {
+  const page = await open(size, lang);
   await page.addInitScript(() => {
     localStorage.setItem('awise-me', JSON.stringify({
       id: 'aaaaa', name: 'WWWWWWWWWWWW', paint: 1, answers: [2, 2, 1, 1, 1, 2, 0, 1, 3, 3, 1, 1], weights: [2, 1, 1, 0, 1, 1, 1, 1, 2, 1, 0, 1],
@@ -219,7 +220,7 @@ const look = async (size, tag, locale) => {
 const person = (id, name, answers) => ({ id, name, paint: 1, answers, weights: Array(12).fill(1), budget: null, currency: 0, movein: null, mates: null, room: 0, gender: 0, sameGender: false, year: 0, area: '', contact: '' });
 /** 开一个新浏览器当一台设备，不画 3D，快。who 是这台设备上已经布置好的人 */
 const device = async (who, size) => {
-  const page = await open(size, 'zh-CN', { flags: ['--disable-3d-apis', '--disable-gpu'] });
+  const page = await open(size, 'zh', { flags: ['--disable-3d-apis', '--disable-gpu'] });
   if (who) await page.addInitScript((me) => localStorage.getItem('awise-me') || localStorage.setItem('awise-me', me), JSON.stringify(who));
   await page.goto(base);
   return page;
@@ -417,7 +418,7 @@ const settled = (page) =>
 
 /** 浏览器画不了 3D：房间是平面的，答一题照样变；3D 那份文件不白下 */
 const flat = async () => {
-  const page = await open({ width: 390, height: 844 }, 'zh-CN', { flags: ['--disable-3d-apis', '--disable-gpu'] });
+  const page = await open({ width: 390, height: 844 }, 'zh', { flags: ['--disable-3d-apis', '--disable-gpu'] });
   await settled(page);
   let asked = 0;
   page.on('request', (r) => /\/stage-.*\.js/.test(r.url()) && asked++);
@@ -440,7 +441,7 @@ const flat = async () => {
 
 /** 3D 那份文件头两次没下下来：先看平面的，自己会再试 */
 const again = async () => {
-  const page = await open({ width: 390, height: 844 }, 'zh-CN', { known: /Failed to load resource/, serviceWorkers: 'block' });
+  const page = await open({ width: 390, height: 844 }, 'zh', { known: /Failed to load resource/, serviceWorkers: 'block' });
   await settled(page);
   let asked = 0;
   await page.route(/\/stage-.*\.js/, (r) => (++asked <= 2 ? r.abort() : r.continue()));
@@ -504,8 +505,8 @@ try {
     重下: again,
     影子: shadow,
     进门: () => Promise.all([enter(100), enter(9000)]),
-    电脑: () => look({ width: 1280, height: 800 }, 'desk', 'en-US'),
-    手机: () => look({ width: 360, height: 640 }, 'phone', 'en-US'),
+    电脑: () => look({ width: 1280, height: 800 }, 'desk', 'en'),
+    手机: () => look({ width: 360, height: 640 }, 'phone', 'en'),
   };
   const only = process.argv.slice(2);
   let bad = 0;

@@ -22,7 +22,7 @@ Answer twelve questions to furnish your room, then send the link to someone you 
 5. **Settle things.** For everything worth talking about, the same corner of both rooms is shown side by side with three rules to pick from. The ones you pick become a list of house rules. Send it, and your room link goes along with your picks inside: when the other person opens it, they see each rule you chose, agree one by one or all at once, add their own and send it back.
 6. **Living with more than one?** Paste everyone's links (a whole group chat works) and Awise suggests the groups of three to five that get along best.
 
-On a phone you can add it to the home screen, where it opens like an app and works offline. The interface is in English and Chinese and follows your browser on the first visit.
+On a phone you can add it to the home screen, where it opens like an app and works offline. The interface is in English and Chinese. It opens in English the first time and remembers your choice.
 
 ## How the score works
 

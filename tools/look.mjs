@@ -50,11 +50,14 @@ if (want && build !== want) {
   console.log(`✗ 等了三分多钟还不是这次发布的 ${want}`);
 }
 
-async function visit(name, path, { size = PHONE, locale = 'zh-CN' }, run, again = false) {
+/** 浏览器都是中文的，网站第一次打开还是英文；lang 是 zh 就当这个人以前自己选过中文 */
+async function visit(name, path, { size = PHONE, lang = 'zh' }, run, again = false) {
   const t = Date.now();
   const wrong = new Set();
   const browser = await chromium.launch({ args });
-  const page = await (await browser.newContext({ viewport: size, locale })).newPage();
+  const ctx = await browser.newContext({ viewport: size, locale: 'zh-CN' });
+  if (lang === 'zh') await ctx.addInitScript(() => localStorage.getItem('awise-lang') ?? localStorage.setItem('awise-lang', 'zh'));
+  const page = await ctx.newPage();
   page.on('pageerror', (e) => wrong.add(e.message));
   page.on('console', (m) => m.type() === 'error' && wrong.add(m.text()));
   page.on('response', (r) => r.status() >= 400 && wrong.add(`${r.status()} ${r.url()}`));
@@ -72,7 +75,7 @@ async function visit(name, path, { size = PHONE, locale = 'zh-CN' }, run, again 
   if (wrong.size && again) bad++;
   console.log(`${wrong.size ? '✗' : '✓'} ${name}${again ? '，第二次' : ''}（${((Date.now() - t) / 1000).toFixed(1)} 秒）${said}${[...wrong].map((w) => `\n    ${w}`).join('')}`);
   // 真的网络偶尔会断一下：再看一次，两次都不对才算
-  if (wrong.size && !again) await visit(name, path, { size, locale }, run, true);
+  if (wrong.size && !again) await visit(name, path, { size, lang }, run, true);
 }
 
 /** 房间里有画好的画面，不是一块空墙：照片，或者画完了的 3D */
@@ -99,7 +102,7 @@ const looks = [
       assert.equal(await page.locator('.choices label').count(), 5);
     }),
   () =>
-    visit('英文首页', '', { size: DESK, locale: 'en-US' }, async (page) => {
+    visit('第一次打开是英文', '', { size: DESK, lang: 'en' }, async (page) => {
       await page.getByRole('link', { name: 'Furnish My Room' }).waitFor(LONG);
       // 分享到聊天软件里的那张卡片，写的是全的网址，得真的取得到
       const card = await page.locator('meta[property="og:image"]').getAttribute('content');
